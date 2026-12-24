@@ -1,4 +1,4 @@
-﻿export default async function billingRoutes(fastify: any) {
+﻿export async function registerBillingRoutes(fastify: any) {
   fastify.get("/config", async (_req: any, reply: any) => {
     const clientToken = process.env.PADDLE_CLIENT_TOKEN || "";
     const priceId = process.env.PADDLE_PRICE_FIX_PACK || "";
@@ -19,9 +19,11 @@
     fastify.log.info({ eventType }, "Paddle webhook primljen");
 
     if (eventType === "transaction.completed") {
-      // Ovde kasnije upisuješ status u Supabase/PostgreSQL (npr. paid = true za audit/korisnika)
+      // Ovde kasnije upisuješ status u Supabase/PostgreSQL
     }
 
     return reply.code(200).send({ received: true });
   });
 }
+
+export default registerBillingRoutes;
