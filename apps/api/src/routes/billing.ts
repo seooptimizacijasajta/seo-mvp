@@ -3,7 +3,12 @@ import Stripe from 'stripe';
 import { z } from 'zod';
 import { pool } from '../db';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? '');
+let _stripe: any = null;
+function getStripe() {
+  if (!process.env.STRIPE_SECRET_KEY) return null;
+  if (!_stripe) _stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? '');
+  return _stripe;
+}
 
 export async function registerBillingRoutes(app: FastifyInstance) {
   app.post('/billing/checkout', { preHandler: [app.authenticate] }, async (req, reply) => {
