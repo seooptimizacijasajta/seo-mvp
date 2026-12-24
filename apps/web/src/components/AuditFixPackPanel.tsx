@@ -563,7 +563,35 @@ const content = await zip.generateAsync({ type: "blob" });
           </div>
         )}
       </div>
-    </div>
+    
+      {(Boolean((typeof report !== "undefined" && (report as any)?.brokenLinks?.length > 0)) ||
+        Boolean(typeof crawlBlockMessage !== "undefined" && crawlBlockMessage) ||
+        Boolean(typeof report !== "undefined" && typeof (report as any)?.score === "number" && (report as any).score < 75)) && (
+        <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          <p className="font-semibold">
+            Želite da mi ručno popravimo ove greške i dublje ispitamo sajt?
+          </p>
+          <p className="mt-1 opacity-90">
+            Pored $29 Fix Pack-a radimo ručnu SEO sanaciju, provjeru toksičnih linkova,
+            optimizaciju brzine/TTFB-a, indeksiranje i brzi hosting.
+          </p>
+          <a
+            href={`https://webseosolutions.net/?auditUrl=${encodeURIComponent(
+              typeof targetUrl !== "undefined" && targetUrl
+                ? String(targetUrl)
+                : typeof window !== "undefined"
+                  ? window.location.href
+                  : ""
+            )}`}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 inline-block rounded bg-amber-500 px-3 py-1.5 font-medium text-black"
+          >
+            Zatraži ručnu SEO popravku
+          </a>
+        </div>
+      )}
+</div>
   );
 }
 
