@@ -1,4 +1,7 @@
-﻿import Fastify from 'fastify';
+﻿import { registerBacklinksRoute } from "./routes/backlinks.js";
+import { registerOnpageLocalRoute } from "./routes/onpageLocal.js";
+import { auditRoutes } from "./routes/audit.js";
+import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import authPlugin from './plugins/auth';
 import { pool } from './db';
@@ -14,9 +17,18 @@ async function bootstrap() {
   await app.register(registerBillingRoutes);
   await app.register(registerCrawlRoutes);
   await app.register(registerIssueRoutes);
+  await app.register(auditRoutes);
   const port = Number(process.env.PORT ?? 3001);
   const host = process.env.HOST ?? '0.0.0.0';
+  await registerBacklinksRoute(app);
+  await registerOnpageLocalRoute(app);
   await app.listen({ port, host });
   app.log.info('API listening on http://' + host + ':' + port);
 }
 bootstrap().catch((err) => { console.error(err); process.exit(1); });
+
+
+
+
+
+
