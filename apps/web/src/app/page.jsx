@@ -1,23 +1,15 @@
 import { AuditFixPackPanel } from "../components/AuditFixPackPanel";
+import { FIX_PACK_FILES } from "../lib/files";
 import { SITE } from "../lib/site";
 
 export const metadata = { alternates: { canonical: "/" } };
-
-const files = [
-  ["action-plan.md", "What was found on the page and what to do, in order."],
-  ["robots.txt", "Your current file with a sitemap line added if it is missing, or a new file if you have none."],
-  ["sitemap.xml", "A draft with the pages linked from the checked page. Add the rest before you publish it."],
-  ["schema-ld.json", "Basic structured data for the website and the page, filled in from your content."],
-  ["llms.txt, ai.txt", "Optional files that describe your site to AI tools. Google does not require them."],
-  ["broken-links-report.csv", "Links that returned an error, with the link text and the status code."],
-];
 
 const questions = [
   ["What does the audit check?", "One page: server response, title, description, headings, image alt text, structured data, contact links, robots.txt, sitemap and the links on the page. It is a starting point, not a review of a whole website."],
   ["What do I get for $29?", "A ZIP file for one website, made from its own content. It is a one-time payment, not a subscription, and you can download the pack again for 30 days. You add the files to your site yourself."],
   ["Will this put me first on Google?", "No tool can promise that. The pack helps you fix technical basics. Rankings also depend on your content, your competitors and links from other sites."],
   ["Why can some websites not be checked?", "Some servers block automated visits. In that case checkout does not open, so you do not pay for an empty pack."],
-  ["Can you make the changes for me?", `Yes, as a separate service. Write to ${SITE.email} or on WhatsApp, ${SITE.phone}.`],
+  ["Can you make the changes for me?", `Yes, as a separate service with its own quote. It is not part of the Fix Pack and is not sold through Paddle. Write to ${SITE.email} or on WhatsApp, ${SITE.phone}.`],
 ];
 
 const jsonLd = {
@@ -60,7 +52,7 @@ export default function Page() {
         <div className="wrap">
           <h2>What is in the Fix Pack</h2>
           <dl className="files">
-            {files.map(([name, text]) => (
+            {FIX_PACK_FILES.map(([name, text]) => (
               <div key={name}>
                 <dt>{name}</dt>
                 <dd>{text}</dd>

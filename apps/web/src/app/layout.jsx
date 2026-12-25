@@ -35,6 +35,7 @@ export default function RootLayout({ children }) {
             </a>
             <nav aria-label="Main">
               <a href="/#fix-pack">Fix Pack</a>
+              <a href="/pricing">Pricing</a>
               <a href="/#questions">Questions</a>
               <a href={SITE.portfolio}>About us</a>
             </nav>

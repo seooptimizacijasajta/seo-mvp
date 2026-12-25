@@ -18,14 +18,18 @@ a{color:inherit;text-underline-offset:4px}
 .hero .lead{margin:16px 0 32px;max-width:58ch;font-size:18px;color:#d9e6f5}
 .panel{color:var(--ink)}
 .sec{padding:64px 0 0}
-.sec h2,.doc h1{margin:0 0 18px;font-size:clamp(27px,3.8vw,40px);line-height:1.1;letter-spacing:-.024em;font-weight:760}
+.sec h2,.doc h1,.price h1{margin:0 0 18px;font-size:clamp(27px,3.8vw,40px);line-height:1.1;letter-spacing:-.024em;font-weight:760}
 .files{margin:0;border-top:3px solid var(--navy)}
 .files div{display:grid;grid-template-columns:220px 1fr;gap:4px 28px;padding:15px 0;border-bottom:1px solid var(--line)}
 .files dt{font-weight:700}.files dd{margin:0;color:var(--mute)}
 .faq h3{margin:24px 0 4px;font-size:18px}.faq p{margin:0;max-width:68ch;color:var(--mute)}
 .doc{max-width:760px;padding-top:44px}.doc h2{margin:32px 0 6px;font-size:21px;line-height:1.25}.doc p,.doc ul{margin:0 0 12px}.doc li{margin-bottom:5px}
+.price{margin-top:44px}.price table{width:100%;border-collapse:collapse;border-top:3px solid var(--navy)}
+.price th,.price td{padding:14px 14px 14px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.price thead th{font-size:19px}.price tbody th{width:26%;font-weight:700}.price td{color:var(--mute)}.price .sum{font-size:30px;font-weight:800;line-height:1.1;color:var(--ink)}
+.price .go{display:inline-flex;align-items:center;min-height:48px;margin-top:24px;padding:0 22px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700;text-decoration:none}
+.price .doc-p{max-width:68ch;margin:0 0 12px}
 .site-foot{margin-top:72px;background:var(--deep);color:#d9e6f5}
 .site-foot .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 28px;padding-top:26px;padding-bottom:26px}
 .site-foot a{display:inline-flex;align-items:center;min-height:44px;margin-right:20px}
-@media(max-width:600px){.files div{grid-template-columns:1fr}.hero{padding-top:30px}}
+@media(max-width:600px){.site-head nav{gap:18px}.price th,.price td{padding-right:10px;font-size:15px}.price .sum{font-size:26px}.files div{grid-template-columns:1fr}.hero{padding-top:30px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
