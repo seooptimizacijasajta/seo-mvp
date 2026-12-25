@@ -26,11 +26,11 @@ export function permalinkIssue(address: string, title: string | null, siteName: 
   }
   const reasons: string[] = [];
   const parts = path.split("/").filter(Boolean);
-  const last = parts.at(-1) || "";
+  const last = parts[parts.length - 1] || "";
   const [, stem, ending] = /^(.*?)(\.(?:html?|php|aspx?|jsp))?$/i.exec(last) || [, last, ""];
   const id = [...url.searchParams.keys()].find((k) => /^(p|page_id|id|cat|post|article|product_id|itemid)$/i.test(k));
   if (id) reasons.push("a number in a parameter instead of words");
-  else if (/^\d+$/.test(stem!) && !/^(19|20)\d\d$/.test(stem!) && !/^(page|strana|seite)$/i.test(parts.at(-2) || "")) reasons.push("only a number instead of words");
+  else if (/^\d+$/.test(stem!) && !/^(19|20)\d\d$/.test(stem!) && !/^(page|strana|seite)$/i.test(parts[parts.length - 2] || "")) reasons.push("only a number instead of words");
   if (/[A-ZČĆŠŽĐ]/.test(path)) reasons.push("capital letters");
   if (path.includes("_")) reasons.push("underscores instead of hyphens");
   if (/[\s+,;'"()!|<>\\]/.test(path)) reasons.push("spaces or punctuation");
