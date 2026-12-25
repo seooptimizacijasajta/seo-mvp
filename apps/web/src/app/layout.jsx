@@ -1,13 +1,13 @@
 import "./globals.css";
 import { SITE } from "../lib/site";
 
-const title = "SEO Audit Tool with a Ready-Made Fix Pack";
+const title = "Technical SEO Audit: What Is Holding Your Site Back?";
 const description =
   "Check a web page for free: response time, broken links, titles, headings and local SEO signals. Get the files to fix it for $29, once.";
 
 export const metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: `${title} | Web SEO Solutions`, template: "%s | Web SEO Solutions Audit" },
+  title: { default: title, template: "%s | Web SEO Solutions Audit" },
   description,
   openGraph: {
     type: "website",

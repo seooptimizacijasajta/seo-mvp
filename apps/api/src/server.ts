@@ -8,6 +8,7 @@ import { pool } from './db';
 import { registerCrawlRoutes } from './routes/crawls';
 import { registerIssueRoutes } from './routes/issues';
 import { registerBillingRoutes } from './routes/billing';
+import { limitChecks } from './services/rateLimit';
 
 // WEB_APP_URL (optional): extra allowed origins, comma-separated.
 const extraOrigins = (process.env.WEB_APP_URL ?? '')
@@ -33,11 +34,14 @@ async function bootstrap() {
   await app.register(registerBillingRoutes, { prefix: '/billing' });
   await app.register(registerCrawlRoutes);
   await app.register(registerIssueRoutes);
-  await app.register(auditRoutes);
   const port = Number(process.env.PORT ?? 3001);
   const host = process.env.HOST ?? '0.0.0.0';
-  await registerBacklinksRoute(app);
-  await registerOnpageLocalRoute(app);
+  await app.register(async (audits) => {
+    audits.addHook('onRequest', limitChecks);
+    await audits.register(auditRoutes);
+    await registerBacklinksRoute(audits);
+    await registerOnpageLocalRoute(audits);
+  });
   await app.listen({ port, host });
   app.log.info('API listening on http://' + host + ':' + port);
 }

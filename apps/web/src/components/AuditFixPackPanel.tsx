@@ -154,7 +154,7 @@ export function AuditFixPackPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: targetUrl }),
       });
-      if (!res.ok) throw new Error(`On-Page / Local error: HTTP ${res.status}`);
+      if (!res.ok) throw new Error(await errorText(res, "On-page check error"));
       const data: OnpageLocalData = await res.json();
       setOnpageLocal(data);
     } catch (err: any) {
@@ -177,7 +177,7 @@ export function AuditFixPackPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: targetUrl, maxLinks: Number(maxLinks) || 50, checkStatuses: true }),
       });
-      if (!res.ok) throw new Error(`Backlink check error: HTTP ${res.status}`);
+      if (!res.ok) throw new Error(await errorText(res, "Link check error"));
       const data: BacklinksResponse = await res.json();
       setBacklinks(data);
       setRiskFilter("all");
@@ -199,7 +199,7 @@ export function AuditFixPackPanel() {
       const res = await fetch(
         `${API_BASE}/audit/broken-links.csv?url=${encodeURIComponent(targetUrl)}&maxLinks=${maxLinks}`
       );
-      if (!res.ok) throw new Error(`CSV download error: HTTP ${res.status}`);
+      if (!res.ok) throw new Error(await errorText(res, "CSV download error"));
       const blob = await res.blob();
       triggerDownload(blob, "broken-links-report.csv");
     } catch (err: any) {

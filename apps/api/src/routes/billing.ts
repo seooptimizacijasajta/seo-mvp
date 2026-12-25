@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { runSiteAudit } from "../services/auditChecks.js";
 import { buildFixPackFiles, fixPackBlocker } from "../services/fixPack.js";
+import { limitChecks } from "../services/rateLimit.js";
 import { isValidPaddleSignature, PaymentError, verifyFixPackPurchase } from "../services/paddle.js";
 
 export async function registerBillingRoutes(fastify: FastifyInstance) {
@@ -26,7 +27,7 @@ export async function registerBillingRoutes(fastify: FastifyInstance) {
     return { provider: "paddle", environment, clientToken, priceId };
   });
 
-  fastify.post("/fix-pack", async (req, reply) => {
+  fastify.post("/fix-pack", { onRequest: limitChecks }, async (req, reply) => {
     reply.header("Cache-Control", "no-store");
     try {
       const { auditUrl } = await verifyFixPackPurchase((req.body as any)?.transactionId);

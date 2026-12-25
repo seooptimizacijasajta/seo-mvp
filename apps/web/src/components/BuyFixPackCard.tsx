@@ -191,7 +191,7 @@ export function BuyFixPackCard({ url }: { url: string }) {
         <div style={{ flex: "1 1 260px" }}>
           <h3 style={{ margin: 0, fontSize: "22px", lineHeight: 1.2, fontWeight: 750, color: "#13243a" }}>SEO Fix Pack, $29</h3>
           <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "#475569" }}>
-            For one website: an action plan, robots.txt, a sitemap draft, structured data, llms.txt, ai.txt and a broken link report. The ZIP downloads after payment.
+            For one website: an action plan, robots.txt, a sitemap draft, structured data, llms.txt, ai.txt and a broken link report. The ZIP downloads after payment and stays available for 30 days.
           </p>
         </div>
         <button type="button" onClick={buy} disabled={busy !== null} style={button("#112d50", "#ffffff")}>
@@ -214,7 +214,7 @@ export function BuyFixPackCard({ url }: { url: string }) {
             <strong>Your purchase{saved.host ? ` for ${saved.host}` : ""}</strong>
           </p>
           <p style={{ margin: "4px 0 12px 0", fontSize: "13px", color: "#475569", overflowWrap: "anywhere" }}>
-            Saved in this browser. Keep the transaction ID to download on another device: {saved.id}
+            Saved in this browser. Downloads work for 30 days after the purchase. Keep the transaction ID to download on another device: {saved.id}
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
             <button type="button" onClick={() => download(saved.id)} disabled={busy !== null} style={button("#ffffff", "#13243a")}>
@@ -226,7 +226,7 @@ export function BuyFixPackCard({ url }: { url: string }) {
               onClick={() => {
                 writeSaved(null);
                 setSaved(null);
-                setNotice({ kind: "info", text: "Removed from this browser. The transaction ID still works." });
+                setNotice({ kind: "info", text: "Removed from this browser. The transaction ID still works for 30 days after the purchase." });
               }}
               style={{ padding: "11px 4px", fontSize: "13px", color: "#334155", background: "none", border: "none", textDecoration: "underline", cursor: "pointer" }}
             >

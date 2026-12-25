@@ -14,7 +14,7 @@ a{color:inherit;text-underline-offset:4px}
 .brand img{display:block}
 .site-head nav{display:flex;gap:22px}.site-head nav a{display:flex;align-items:center;min-height:44px;text-decoration:none}.site-head nav a:hover{text-decoration:underline}
 .hero{background:linear-gradient(var(--navy) 0 calc(100% - 110px),#fff calc(100% - 110px));color:#fff;padding:44px 0 0}
-.hero h1{margin:0;max-width:17ch;font-size:clamp(34px,5.6vw,60px);line-height:1.03;letter-spacing:-.034em;font-weight:800;text-wrap:balance}
+.hero h1{margin:0;max-width:21ch;font-size:clamp(33px,5.4vw,58px);line-height:1.03;letter-spacing:-.034em;font-weight:800;text-wrap:balance}
 .hero .lead{margin:16px 0 32px;max-width:58ch;font-size:18px;color:#d9e6f5}
 .panel{color:var(--ink)}
 .sec{padding:64px 0 0}
