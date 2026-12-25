@@ -19,6 +19,7 @@ const allowedOrigins: (string | RegExp)[] = [
   'http://localhost:3000',
   'https://webseosolutions.net',
   'https://www.webseosolutions.net',
+  'https://app.webseosolutions.net',
   // Only this account's "web" project deployments, not every *.vercel.app site.
   /^https:\/\/web-(?:[a-z0-9-]+-)?branislavs-projects-d9481cea\.vercel\.app$/,
   ...extraOrigins,
