@@ -121,7 +121,7 @@ async function fetchWithTimeout(url: string, timeoutMs = 8000, method: "GET" | "
       redirect: "follow",
       signal: controller.signal,
       headers: {
-        "User-Agent": "SEO-MVP-AuditBot/1.0 (+https://example.com)"
+        "User-Agent": "WebSEOSolutionsAudit/1.0 (+https://app.webseosolutions.net/)"
       }
     });
     const ttfbMs = Math.round(performance.now() - start);

@@ -183,21 +183,24 @@ export function BuyFixPackCard({ url }: { url: string }) {
   };
 
   const colors = { info: "#334155", error: "#b91c1c", success: "#047857" };
-  const button = (bg: string, fg: string): React.CSSProperties => ({ padding: "11px 16px", fontSize: "14px", fontWeight: 600, color: fg, backgroundColor: bg, border: "1px solid " + (bg === "#ffffff" ? "#cbd5e1" : bg), borderRadius: "10px", cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1 });
+  const button = (bg: string, fg: string): React.CSSProperties => ({ minHeight: "46px", padding: "0 20px", fontSize: "16px", fontWeight: 700, color: fg, backgroundColor: bg, border: "1px solid " + (bg === "#ffffff" ? "#cbd5e1" : bg), borderRadius: "8px", cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1 });
 
   return (
-    <div style={{ marginTop: "20px", padding: "20px", borderRadius: "14px", backgroundColor: "#ffffff", border: "1px solid #e2e8f0" }}>
+    <div style={{ marginTop: "20px", padding: "20px", borderRadius: "8px", backgroundColor: "#ffffff", border: "1px solid #c5d5e6" }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "16px" }}>
         <div style={{ flex: "1 1 260px" }}>
-          <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#0f172a" }}>SEO Fix Pack ($29)</h3>
+          <h3 style={{ margin: 0, fontSize: "22px", lineHeight: 1.2, fontWeight: 750, color: "#13243a" }}>SEO Fix Pack, $29</h3>
           <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "#475569" }}>
             For one website: an action plan, robots.txt, a sitemap draft, structured data, llms.txt, ai.txt and a broken link report. The ZIP downloads after payment.
           </p>
         </div>
-        <button type="button" onClick={buy} disabled={busy !== null} style={button("#047857", "#ffffff")}>
+        <button type="button" onClick={buy} disabled={busy !== null} style={button("#112d50", "#ffffff")}>
           {busy === "checkout" ? "Checking..." : "Buy Fix Pack — $29"}
         </button>
       </div>
+      <p style={{ margin: "10px 0 0 0", fontSize: "14px", color: "#4b5d73" }}>
+        One-time payment through Paddle, tax may apply. By buying you accept the <a href="/terms">terms</a>. You can ask for a <a href="/refunds">refund</a> within 14 days.
+      </p>
 
       {notice ? (
         <p role={notice.kind === "error" ? "alert" : "status"} style={{ margin: "12px 0 0 0", fontSize: "14px", color: colors[notice.kind], overflowWrap: "anywhere" }}>
@@ -206,15 +209,15 @@ export function BuyFixPackCard({ url }: { url: string }) {
       ) : null}
 
       {saved ? (
-        <div style={{ marginTop: "14px", padding: "14px", borderRadius: "10px", backgroundColor: "#f1f5f9" }}>
-          <p style={{ margin: 0, fontSize: "14px", color: "#0f172a" }}>
+        <div style={{ marginTop: "14px", padding: "14px", borderRadius: "8px", backgroundColor: "#f1f5f9" }}>
+          <p style={{ margin: 0, fontSize: "14px", color: "#13243a" }}>
             <strong>Your purchase{saved.host ? ` for ${saved.host}` : ""}</strong>
           </p>
           <p style={{ margin: "4px 0 12px 0", fontSize: "13px", color: "#475569", overflowWrap: "anywhere" }}>
             Saved in this browser. Keep the transaction ID to download on another device: {saved.id}
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-            <button type="button" onClick={() => download(saved.id)} disabled={busy !== null} style={button("#ffffff", "#0f172a")}>
+            <button type="button" onClick={() => download(saved.id)} disabled={busy !== null} style={button("#ffffff", "#13243a")}>
               {busy === "download" ? "Preparing..." : `Download again${saved.host ? ` for ${saved.host}` : ""}`}
             </button>
             <button
@@ -242,10 +245,10 @@ export function BuyFixPackCard({ url }: { url: string }) {
               value={transactionId}
               onChange={(e) => setTransactionId(e.target.value)}
               placeholder="txn_..."
-              style={{ display: "block", boxSizing: "border-box", width: "100%", marginTop: "6px", padding: "11px 12px", fontSize: "14px", borderRadius: "10px", border: "1px solid #cbd5e1", color: "#0f172a" }}
+              style={{ display: "block", boxSizing: "border-box", width: "100%", marginTop: "6px", padding: "11px 12px", fontSize: "14px", borderRadius: "8px", border: "1px solid #cbd5e1", color: "#13243a" }}
             />
           </label>
-          <button type="button" onClick={() => download(transactionId)} disabled={busy !== null || !transactionId.trim()} style={button("#ffffff", "#0f172a")}>
+          <button type="button" onClick={() => download(transactionId)} disabled={busy !== null || !transactionId.trim()} style={button("#ffffff", "#13243a")}>
             {busy === "download" ? "Preparing..." : "Download Fix Pack"}
           </button>
         </div>

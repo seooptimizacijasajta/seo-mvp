@@ -268,7 +268,6 @@ export function AuditFixPackPanel() {
     if (st && st >= 400) score -= 35;
     else if (st && st >= 300) score -= 10;
     score -= Math.min((report?.brokenLinksCount ?? 0) * 8, 40);
-    if (report && !crawlBlockMessage && !report.hasLlmsTxt) score -= 15;
     if (backlinks) score -= Math.min(backlinks.summary.red * 5, 25);
     if (onpageLocal) {
       if (!onpageLocal.onPage.title) score -= 10;
@@ -279,78 +278,76 @@ export function AuditFixPackPanel() {
   }, [report, onpageLocal, backlinks, crawlBlockMessage]);
 
   return (
-    <div style={{ fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", maxWidth: "1040px", margin: "0 auto", borderRadius: "20px", overflow: "hidden", backgroundColor: "#ffffff", border: "1px solid #e2e8f0", boxShadow: "0 20px 50px rgba(15, 23, 42, 0.08)" }}>
-      <div style={{ background: "linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1d4ed8 100%)", color: "#ffffff", padding: "24px 28px", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "16px" }}>
-        <div>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "4px 10px", borderRadius: "999px", backgroundColor: "rgba(255,255,255,0.12)", fontSize: "12px", fontWeight: 600, marginBottom: "8px" }}>
-            <span style={{ width: "7px", height: "7px", borderRadius: "50%", backgroundColor: "#34d399" }} />
-            SEO & AI Readiness Engine
-          </div>
-          <h2 style={{ margin: 0, fontSize: "24px", fontWeight: 800, letterSpacing: "-0.02em" }}>Audit, Link Check & Fix Pack</h2>
-          <p style={{ margin: "6px 0 0 0", fontSize: "14px", color: "#cbd5e1" }}>Fast technical site audit, On-Page & Local SEO checks, a check of the links on your page, and a ready-made Fix Pack.</p>
-        </div>
-
-        {healthScore !== null && (
-          <div style={{ padding: "12px 18px", borderRadius: "14px", backgroundColor: "rgba(15, 23, 42, 0.45)", border: "1px solid rgba(255,255,255,0.16)", textAlign: "right" }}>
-            <div style={{ fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.06em", color: "#94a3b8", fontWeight: 700 }}>Health Score</div>
-            <div style={{ fontSize: "28px", fontWeight: 800, color: healthScore >= 75 ? "#34d399" : healthScore >= 45 ? "#fbbf24" : "#f87171" }}>{healthScore}/100</div>
-          </div>
-        )}
-      </div>
-
-      <div style={{ padding: "24px 28px", backgroundColor: "#f8fafc" }}>
-        <div style={{ backgroundColor: "#ffffff", padding: "16px", borderRadius: "14px", border: "1px solid #e2e8f0", marginBottom: "18px" }}>
+    <div style={{ borderRadius: "12px", overflow: "hidden", backgroundColor: "#ffffff", border: "1px solid #c5d5e6", boxShadow: "0 24px 50px -24px rgba(11, 33, 64, 0.45)" }}>
+      <div style={{ padding: "clamp(16px, 3vw, 28px)" }}>
+        <div style={{ marginBottom: "18px" }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-            <input
-              type="text"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://example.com"
-              className="seo-url-input"
-              style={{ flex: "1 1 260px", padding: "12px 14px", fontSize: "14px", borderRadius: "10px", border: "1px solid #cbd5e1", color: "#0f172a", backgroundColor: "#ffffff", outline: "none" }}
-            />
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ fontSize: "12px", fontWeight: 600, color: "#64748b" }}>Max</span>
+            <label style={{ flex: "1 1 300px", fontWeight: 650, fontSize: "15px" }}>
+              Website address
+              <input
+                type="text"
+                inputMode="url"
+                autoComplete="url"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !loading) void runQuickAudit();
+                }}
+                placeholder="https://example.com"
+                className="seo-url-input"
+                style={{ display: "block", width: "100%", minHeight: "50px", marginTop: "6px", padding: "0 14px", fontSize: "16px", borderRadius: "8px", border: "2px solid #112d50", color: "#13243a", backgroundColor: "#ffffff" }}
+              />
+            </label>
+            <label style={{ fontWeight: 650, fontSize: "15px" }}>
+              Links to check
               <input
                 type="number"
                 min={1}
                 max={300}
                 value={maxLinks}
                 onChange={(e) => setMaxLinks(Number(e.target.value))}
-                style={{ width: "74px", padding: "12px 10px", fontSize: "14px", borderRadius: "10px", border: "1px solid #cbd5e1", textAlign: "center", color: "#0f172a" }}
+                style={{ display: "block", width: "124px", minHeight: "50px", marginTop: "6px", padding: "0 12px", fontSize: "16px", borderRadius: "8px", border: "1px solid #7d92aa", color: "#13243a", backgroundColor: "#ffffff" }}
               />
-            </div>
-            <button onClick={runQuickAudit} disabled={loading} style={primaryBtn("#0f172a", loading)}>{activeAction === "audit" ? "Scanning..." : "Quick Audit"}</button>
-            <button onClick={runOnpageLocal} disabled={loading} style={primaryBtn("#0d9488", loading)}>{activeAction === "onpage" ? "Checking..." : "On-Page / Local"}</button>
-            <button onClick={runBacklinksCheck} disabled={loading} style={primaryBtn("#7c3aed", loading)}>{activeAction === "backlinks" ? "Checking..." : "Page Links"}</button>
-            <button onClick={downloadCsv} disabled={loading} style={outlineBtn(loading)}>{activeAction === "csv" ? "Exporting..." : "Broken Links CSV"}</button>
-            <button onClick={previewFixPack} disabled={loading} style={primaryBtn("#2563eb", loading)}>{activeAction === "fixpack" ? "Checking..." : "Preview Fix Pack"}</button>
+            </label>
+            <button onClick={runQuickAudit} disabled={loading} style={{ ...primaryBtn("#ff6a52", loading), color: "#23100c", minHeight: "50px", alignSelf: "end" }}>{activeAction === "audit" ? "Checking..." : "Check for free"}</button>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginTop: "14px" }}>
+            <button onClick={runOnpageLocal} disabled={loading} style={outlineBtn(loading)}>{activeAction === "onpage" ? "Checking..." : "On-page and local SEO"}</button>
+            <button onClick={runBacklinksCheck} disabled={loading} style={outlineBtn(loading)}>{activeAction === "backlinks" ? "Checking..." : "Links on the page"}</button>
+            <button onClick={downloadCsv} disabled={loading} style={outlineBtn(loading)}>{activeAction === "csv" ? "Exporting..." : "Broken links CSV"}</button>
+            <button onClick={previewFixPack} disabled={loading} style={outlineBtn(loading)}>{activeAction === "fixpack" ? "Checking..." : "Preview Fix Pack"}</button>
           </div>
         </div>
-
-        <style>{`.seo-url-input::placeholder { color: #94a3b8; opacity: 1; } .seo-url-input:focus { border-color: #2563eb !important; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }`}</style>
 
         {error && <div role="alert" style={{ padding: "12px 16px", marginBottom: "18px", borderRadius: "12px", backgroundColor: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", fontSize: "14px", fontWeight: 500 }}>{error}</div>}
 
         {crawlBlockMessage && (
           <div style={{ padding: "14px 16px", marginBottom: "18px", borderRadius: "12px", backgroundColor: "#fffbeb", border: "1px solid #fcd34d", color: "#92400e", fontSize: "14px", fontWeight: 600 }}>
-            ⚠ {crawlBlockMessage} — HTML crawl was blocked, so some fields may be empty.
+            {crawlBlockMessage}. The page could not be read, so some results are empty.
           </div>
+        )}
+
+        {loading && <p role="status" style={{ margin: "0 0 18px 0", color: "#4b5d73" }}>Checking the page. This can take up to a minute.</p>}
+
+        {healthScore !== null && !crawlBlockMessage && (
+          <p style={{ margin: "0 0 14px 0", fontSize: "18px", fontWeight: 700 }}>
+            Score for the checks you ran: <span style={{ color: healthScore >= 75 ? "#047857" : healthScore >= 45 ? "#92400e" : "#b91c1c" }}>{healthScore}/100</span>
+          </p>
         )}
 
         {report && (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "14px", marginBottom: "20px" }}>
-            <div style={metricCard}><div style={metricLabel}>TTFB / Status</div><div style={metricValue}>{report.ttfbMs ?? "—"} ms</div><div style={metricSub}>HTTP {report.status ?? "—"}</div></div>
-            <div style={metricCard}><div style={metricLabel}>Broken Links</div><div style={{ ...metricValue, color: (report.brokenLinksCount ?? 0) > 0 ? "#dc2626" : "#059669" }}>{crawlBlockMessage ? "—" : report.brokenLinksCount ?? 0}</div><div style={metricSub}>Errors detected</div></div>
-            <div style={metricCard}><div style={metricLabel}>llms.txt</div><div style={{ ...metricValue, color: report.hasLlmsTxt ? "#059669" : "#d97706" }}>{crawlBlockMessage ? "—" : report.hasLlmsTxt ? "YES" : "NO"}</div><div style={metricSub}>AI index file</div></div>
+            <div style={metricCard}><div style={metricLabel}>Response time</div><div style={metricValue}>{report.ttfbMs ?? "—"} ms</div><div style={metricSub}>HTTP {report.status ?? "—"}</div></div>
+            <div style={metricCard}><div style={metricLabel}>Broken links</div><div style={{ ...metricValue, color: (report.brokenLinksCount ?? 0) > 0 ? "#dc2626" : "#059669" }}>{crawlBlockMessage ? "—" : report.brokenLinksCount ?? 0}</div><div style={metricSub}>{crawlBlockMessage ? "Not checked" : `of ${report.linksChecked ?? 0} links checked`}</div></div>
+            <div style={metricCard}><div style={metricLabel}>llms.txt</div><div style={{ ...metricValue, color: "#13243a" }}>{crawlBlockMessage ? "—" : report.hasLlmsTxt ? "Found" : "Not found"}</div><div style={metricSub}>Optional file for AI tools</div></div>
           </div>
         )}
 
         {onpageLocal && (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "14px", marginBottom: "20px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))", gap: "14px", marginBottom: "20px" }}>
             <div style={metricCard}>
-              <div style={metricLabel}>On-Page SEO</div>
-              <div style={{ marginTop: "10px", fontSize: "13px", color: "#334155", lineHeight: 1.7 }}>
+              <div style={metricLabel}>On-page SEO</div>
+              <div style={{ marginTop: "10px", fontSize: "15px", color: "#13243a", lineHeight: 1.7, overflowWrap: "anywhere" }}>
                 <div><strong>Title:</strong> {onpageLocal.onPage.title || "Missing"} ({onpageLocal.onPage.titleLength} chars)</div>
                 <div><strong>Meta Description:</strong> {onpageLocal.onPage.metaDescription || "Missing"} ({onpageLocal.onPage.metaDescriptionLength} chars)</div>
                 <div><strong>H1 Count:</strong> {onpageLocal.onPage.h1Count} {onpageLocal.onPage.h1Preview[0] ? `— "${onpageLocal.onPage.h1Preview[0]}"` : ""}</div>
@@ -360,8 +357,8 @@ export function AuditFixPackPanel() {
             </div>
 
             <div style={metricCard}>
-              <div style={metricLabel}>Local SEO & Crawl Signals</div>
-              <div style={{ marginTop: "10px", fontSize: "13px", color: "#334155", lineHeight: 1.7 }}>
+              <div style={metricLabel}>Local SEO and crawling</div>
+              <div style={{ marginTop: "10px", fontSize: "15px", color: "#13243a", lineHeight: 1.7, overflowWrap: "anywhere" }}>
                 <div><strong>JSON-LD Schema:</strong> {onpageLocal.localSeo.hasJsonLd ? `YES (${onpageLocal.localSeo.schemaTypes.join(", ") || "detected"})` : "NO"}</div>
                 <div><strong>Phone (tel:):</strong> {onpageLocal.localSeo.telLinks.join(", ") || "Not found"}</div>
                 <div><strong>Email (mailto:):</strong> {onpageLocal.localSeo.mailtoLinks.join(", ") || "Not found"}</div>
@@ -373,15 +370,15 @@ export function AuditFixPackPanel() {
         )}
 
         {backlinks && (
-          <div style={{ marginBottom: "20px", padding: "20px", borderRadius: "14px", backgroundColor: "#ffffff", border: "1px solid #e2e8f0" }}>
+          <div style={{ marginBottom: "20px", padding: "20px", borderRadius: "14px", backgroundColor: "#ffffff", border: "1px solid #c5d5e6" }}>
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "12px", marginBottom: "14px" }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#0f172a" }}>Links on this page ({backlinks.summary.total})</h3>
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#13243a" }}>Links on this page ({backlinks.summary.total})</h3>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "8px" }}>
                   <FilterChip active={riskFilter === "all"} onClick={() => setRiskFilter("all")} label={`All (${backlinks.summary.total})`} />
-                  <FilterChip active={riskFilter === "red"} onClick={() => setRiskFilter("red")} label={`🔴 Risky (${backlinks.summary.red})`} />
-                  <FilterChip active={riskFilter === "yellow"} onClick={() => setRiskFilter("yellow")} label={`🟡 Medium (${backlinks.summary.yellow})`} />
-                  <FilterChip active={riskFilter === "green"} onClick={() => setRiskFilter("green")} label={`🟢 Safe (${backlinks.summary.green})`} />
+                  <FilterChip active={riskFilter === "red"} onClick={() => setRiskFilter("red")} label={`Risky (${backlinks.summary.red})`} />
+                  <FilterChip active={riskFilter === "yellow"} onClick={() => setRiskFilter("yellow")} label={`Medium (${backlinks.summary.yellow})`} />
+                  <FilterChip active={riskFilter === "green"} onClick={() => setRiskFilter("green")} label={`Safe (${backlinks.summary.green})`} />
                 </div>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
@@ -389,7 +386,7 @@ export function AuditFixPackPanel() {
               </div>
             </div>
 
-            <div style={{ overflowX: "auto", maxHeight: "420px", border: "1px solid #e2e8f0", borderRadius: "12px", backgroundColor: "#fff" }}>
+            <div style={{ overflowX: "auto", maxHeight: "420px", border: "1px solid #c5d5e6", borderRadius: "12px", backgroundColor: "#fff" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
                 <thead>
                   <tr style={{ backgroundColor: "#f1f5f9", textAlign: "left" }}>
@@ -404,7 +401,7 @@ export function AuditFixPackPanel() {
                   {filteredLinks.map((item, idx) => {
                     const meta = RISK_META[item.risk];
                     return (
-                      <tr key={`${item.url}-${idx}`} style={{ borderTop: "1px solid #e2e8f0" }}>
+                      <tr key={`${item.url}-${idx}`} style={{ borderTop: "1px solid #c5d5e6" }}>
                         <td style={tdStyle}>
                           <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "3px 9px", borderRadius: "999px", backgroundColor: meta.bg, color: meta.text, border: `1px solid ${meta.border}`, fontWeight: 600, fontSize: "12px" }}>
                             <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: meta.dot }} />
@@ -412,8 +409,8 @@ export function AuditFixPackPanel() {
                           </span>
                         </td>
                         <td style={tdStyle}>
-                          <div style={{ fontWeight: 600, color: "#0f172a", wordBreak: "break-all" }}>{item.url}</div>
-                          {item.anchorText && <div style={{ fontSize: "12px", color: "#64748b" }}>Anchor: {item.anchorText}</div>}
+                          <div style={{ fontWeight: 600, color: "#13243a", wordBreak: "break-all" }}>{item.url}</div>
+                          {item.anchorText && <div style={{ fontSize: "12px", color: "#4b5d73" }}>Anchor: {item.anchorText}</div>}
                         </td>
                         <td style={tdStyle}>{item.kind === "external" ? "External" : "Internal"}</td>
                         <td style={tdStyle}>{item.status ?? "—"}</td>
@@ -428,14 +425,14 @@ export function AuditFixPackPanel() {
         )}
 
         {fixPack && (
-          <div style={{ padding: "20px", borderRadius: "14px", backgroundColor: "#eff6ff", border: "1px solid #bfdbfe" }}>
-            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#0f172a" }}>Fix Pack preview</h3>
+          <div style={{ padding: "20px", borderRadius: "14px", backgroundColor: "#d5e8fa" }}>
+            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#13243a" }}>Fix Pack preview</h3>
             {fixPack.ready ? (
               <>
                 <p style={{ margin: "6px 0 0 0", fontSize: "14px", color: "#334155" }}>
                   {fixPack.issueCount === 0 ? "No problems found in these checks." : `${fixPack.issueCount} item(s) to fix or review.`} The paid pack contains:
                 </p>
-                <ul style={{ margin: "10px 0 0 0", paddingLeft: "20px", fontSize: "14px", lineHeight: 1.7, color: "#0f172a" }}>
+                <ul style={{ margin: "10px 0 0 0", paddingLeft: "20px", fontSize: "14px", lineHeight: 1.7, color: "#13243a" }}>
                   {fixPack.files.map((name) => (
                     <li key={name}>{name}</li>
                   ))}
@@ -450,51 +447,29 @@ export function AuditFixPackPanel() {
         <BuyFixPackCard url={url} />
       </div>
     
-      {(Boolean((typeof report !== "undefined" && (report as any)?.brokenLinks?.length > 0)) ||
-        Boolean(typeof crawlBlockMessage !== "undefined" && crawlBlockMessage) ||
-        Boolean(typeof report !== "undefined" && typeof (report as any)?.score === "number" && (report as any).score < 75)) && (
-        <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
-          <p className="font-semibold">
-            Želite da mi ručno popravimo ove greške i dublje ispitamo sajt?
-          </p>
-          <p className="mt-1 opacity-90">
-            Pored $29 Fix Pack-a radimo ručnu SEO sanaciju, provjeru toksičnih linkova,
-            optimizaciju brzine/TTFB-a, indeksiranje i brzi hosting.
-          </p>
-          <a
-            href={`https://webseosolutions.net/?auditUrl=${encodeURIComponent(
-              report?.url
-                ? report.url
-                : typeof window !== "undefined"
-                  ? window.location.href
-                  : ""
-            )}`}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-3 inline-block rounded bg-amber-500 px-3 py-1.5 font-medium text-black"
-          >
-            Zatraži ručnu SEO popravku
-          </a>
-        </div>
+      {(report || onpageLocal) && (
+        <p style={{ margin: 0, padding: "16px clamp(16px, 3vw, 28px)", backgroundColor: "#d5e8fa" }}>
+          Want us to make the changes for you? <a href="https://www.webseosolutions.net/#contact" style={{ fontWeight: 700 }}>Contact Web SEO Solutions</a>
+        </p>
       )}
-</div>
+    </div>
   );
 }
 
 function FilterChip({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
   return (
-    <button onClick={onClick} style={{ padding: "5px 11px", fontSize: "12px", fontWeight: 600, borderRadius: "999px", border: active ? "1px solid #0f172a" : "1px solid #cbd5e1", backgroundColor: active ? "#0f172a" : "#ffffff", color: active ? "#ffffff" : "#334155", cursor: "pointer" }}>
+    <button onClick={onClick} style={{ padding: "5px 11px", fontSize: "12px", fontWeight: 600, borderRadius: "999px", border: active ? "1px solid #13243a" : "1px solid #cbd5e1", backgroundColor: active ? "#13243a" : "#ffffff", color: active ? "#ffffff" : "#334155", cursor: "pointer" }}>
       {label}
     </button>
   );
 }
 
-const primaryBtn = (bg: string, disabled: boolean): React.CSSProperties => ({ padding: "11px 16px", fontSize: "14px", fontWeight: 600, color: "#ffffff", backgroundColor: bg, border: "none", borderRadius: "10px", cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.6 : 1 });
-const outlineBtn = (disabled: boolean): React.CSSProperties => ({ padding: "11px 15px", fontSize: "14px", fontWeight: 600, color: "#0f172a", backgroundColor: "#ffffff", border: "1px solid #cbd5e1", borderRadius: "10px", cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.6 : 1 });
-const metricCard: React.CSSProperties = { padding: "18px", borderRadius: "14px", backgroundColor: "#ffffff", border: "1px solid #e2e8f0", boxShadow: "0 2px 8px rgba(15, 23, 42, 0.03)" };
-const metricLabel: React.CSSProperties = { fontSize: "12px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.04em" };
-const metricValue: React.CSSProperties = { marginTop: "8px", fontSize: "24px", fontWeight: 800, color: "#0f172a" };
-const metricSub: React.CSSProperties = { marginTop: "3px", fontSize: "13px", color: "#64748b" };
+const primaryBtn = (bg: string, disabled: boolean): React.CSSProperties => ({ minHeight: "44px", padding: "0 22px", fontSize: "16px", fontWeight: 700, color: "#ffffff", backgroundColor: bg, border: "none", borderRadius: "8px", cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.6 : 1 });
+const outlineBtn = (disabled: boolean): React.CSSProperties => ({ minHeight: "44px", padding: "0 16px", fontSize: "15px", fontWeight: 650, color: "#112d50", backgroundColor: "#ffffff", border: "1px solid #7d92aa", borderRadius: "8px", cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.6 : 1 });
+const metricCard: React.CSSProperties = { padding: "18px", borderRadius: "8px", backgroundColor: "#ffffff", border: "1px solid #c5d5e6" };
+const metricLabel: React.CSSProperties = { fontSize: "15px", fontWeight: 650, color: "#4b5d73" };
+const metricValue: React.CSSProperties = { marginTop: "8px", fontSize: "24px", fontWeight: 800, color: "#13243a" };
+const metricSub: React.CSSProperties = { marginTop: "3px", fontSize: "13px", color: "#4b5d73" };
 const thStyle: React.CSSProperties = { padding: "11px 14px", fontWeight: 700, color: "#334155", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.03em" };
 const tdStyle: React.CSSProperties = { padding: "11px 14px", verticalAlign: "top", color: "#334155" };
 

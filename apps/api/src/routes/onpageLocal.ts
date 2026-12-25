@@ -7,7 +7,7 @@ async function checkUrlOk(target: string): Promise<boolean> {
     const res = await fetch(target, {
       method: "GET",
       redirect: "follow",
-      headers: { "User-Agent": "SEO-MVP-Bot/1.0" },
+      headers: { "User-Agent": "WebSEOSolutionsAudit/1.0 (+https://app.webseosolutions.net/)" },
       signal: controller.signal,
     });
     return res.ok;
@@ -37,7 +37,7 @@ export async function registerOnpageLocalRoute(app: FastifyInstance) {
 
     try {
       const res = await fetch(baseUrl.toString(), {
-        headers: { "User-Agent": "SEO-MVP-Bot/1.0" },
+        headers: { "User-Agent": "WebSEOSolutionsAudit/1.0 (+https://app.webseosolutions.net/)" },
         redirect: "follow",
       });
       status = res.status;

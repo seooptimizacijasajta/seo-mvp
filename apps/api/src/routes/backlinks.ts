@@ -109,7 +109,7 @@ export async function registerBacklinksRoute(app: FastifyInstance) {
 
     try {
       const htmlRes = await fetch(baseUrl.toString(), {
-        headers: { "User-Agent": "SEO-MVP-Bot/1.0" },
+        headers: { "User-Agent": "WebSEOSolutionsAudit/1.0 (+https://app.webseosolutions.net/)" },
         redirect: "follow",
       });
       httpStatus = htmlRes.status;
