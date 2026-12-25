@@ -1,4 +1,5 @@
 ﻿import { AuditFixPackPanel } from "../components/AuditFixPackPanel";
+import { BuyFixPackCard } from "../components/BuyFixPackCard";
 
 export default function Page() {
   return (
@@ -24,6 +25,7 @@ export default function Page() {
           SEO MVP Dashboard
         </h1>
         <AuditFixPackPanel />
+        <BuyFixPackCard />
       </div>
     </main>
   );

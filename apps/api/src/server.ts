@@ -9,12 +9,27 @@ import { registerCrawlRoutes } from './routes/crawls';
 import { registerIssueRoutes } from './routes/issues';
 import { registerBillingRoutes } from './routes/billing';
 
+// WEB_APP_URL (optional): extra allowed origins, comma-separated.
+const extraOrigins = (process.env.WEB_APP_URL ?? '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const allowedOrigins: (string | RegExp)[] = [
+  'http://localhost:3000',
+  'https://webseosolutions.net',
+  'https://www.webseosolutions.net',
+  // Only this account's "web" project deployments, not every *.vercel.app site.
+  /^https:\/\/web-(?:[a-z0-9-]+-)?branislavs-projects-d9481cea\.vercel\.app$/,
+  ...extraOrigins,
+];
+
 async function bootstrap() {
   const app = Fastify({ logger: true });
-  await app.register(cors, { origin: process.env.WEB_APP_URL ?? 'http://localhost:3000', credentials: true });
+  await app.register(cors, { origin: allowedOrigins, credentials: true });
   await app.register(authPlugin);
   app.get('/health', async () => ({ status: 'ok', db: (await pool.query('SELECT 1 AS ok')).rows[0].ok === 1 }));
-  await app.register(registerBillingRoutes);
+  await app.register(registerBillingRoutes, { prefix: '/billing' });
   await app.register(registerCrawlRoutes);
   await app.register(registerIssueRoutes);
   await app.register(auditRoutes);
