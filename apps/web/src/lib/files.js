@@ -4,9 +4,12 @@ export const FIX_PACK_FILES = [
   ["ai-fix-prompt.md", "Give it to ChatGPT, Claude or Cursor and work through the fixes one by one."],
   ["pages.csv", "Every page that was read: title, description, headings, words, images and response time."],
   ["broken-links-report.csv", "Links that returned an error, with the page they are on."],
+  ["permalinks.csv, redirects-301.txt", "Addresses that could be clearer, a suggestion for each, and the redirect lines. You decide what to change."],
+  ["html-errors.csv", "Errors in the HTML code, with the page and line."],
   ["schema-ld.json", "Basic structured data for the site and each page that was read."],
-  ["local-seo.md, local-business.json", "Local SEO steps, a Google Business Profile checklist and data for a local business. You fill in what is missing."],
+  ["local-seo.md, local-business.json", "How to find, claim and verify your Google listing, steps for social profiles, and data for a local business. You fill in what is missing."],
   ["robots.txt, sitemap.xml", "Your robots.txt with the sitemap line added. A sitemap draft if your site has none."],
+  ["speed-htaccess.txt", "Compression and caching lines for Apache, LiteSpeed and nginx."],
   ["security-headers.txt", "Lines for Apache and nginx servers, with a warning on what to test first."],
   ["llms.txt", "Optional draft for AI tools. Google does not require it."],
 ];

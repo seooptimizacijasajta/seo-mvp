@@ -14,7 +14,7 @@ export default function Privacy() {
         <li><strong>The website address you enter.</strong> We use it to run the check. The result stays in the memory of our server for up to a day, so that you can buy and download the pack for the same check. We do not keep a database of checked websites.</li>
         <li><strong>Technical server logs.</strong> Our hosting provider can record the IP address, time, browser and requested address. We also count checks per IP address for up to an hour, in memory, to limit overuse.</li>
         <li><strong>Purchase data.</strong> Paddle collects your email, country and payment data at checkout. We never see your full card number. We can see the order, the email and the website it was bought for.</li>
-        <li><strong>Transaction ID in your browser.</strong> After a purchase, your browser stores the transaction ID and the website name so you can download the pack again. You can remove them with “Remove from this browser”.</li>
+        <li><strong>Transaction ID in your browser.</strong> After a purchase, your browser stores the transaction ID, the website name and the first result, so you can download the pack again and compare later checks. You can remove them with “Remove from this browser”.</li>
       </ul>
       <h2>Cookies and tracking</h2>
       <p>We do not use analytics or advertising cookies. The Paddle payment window loads when you start a purchase, and Paddle and its payment partners can then use cookies needed for payment and fraud prevention.</p>

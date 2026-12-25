@@ -1,8 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { buildFixPackFiles, fixPackBlocker } from "../services/fixPack.js";
 import { buildReport } from "../services/siteChecks.js";
-import { getSite } from "../services/siteStore.js";
-import { limitChecks } from "../services/rateLimit.js";
+import { getSite, RECHECK_MS } from "../services/siteStore.js";
+import { limitPaid } from "../services/rateLimit.js";
 import { isValidPaddleSignature, PaymentError, verifyFixPackPurchase } from "../services/paddle.js";
 
 export async function registerBillingRoutes(fastify: FastifyInstance) {
@@ -28,11 +28,11 @@ export async function registerBillingRoutes(fastify: FastifyInstance) {
     return { provider: "paddle", environment, clientToken, priceId };
   });
 
-  fastify.post("/fix-pack", { onRequest: limitChecks }, async (req, reply) => {
+  fastify.post("/fix-pack", { onRequest: limitPaid }, async (req, reply) => {
     reply.header("Cache-Control", "no-store");
     try {
       const { auditUrl } = await verifyFixPackPurchase((req.body as any)?.transactionId);
-      const site = await getSite(auditUrl);
+      const site = await getSite(auditUrl, Date.now(), (req.body as any)?.recheck === true ? RECHECK_MS : undefined);
       const blocker = fixPackBlocker(site);
       if (blocker) {
         return reply.code(502).send({

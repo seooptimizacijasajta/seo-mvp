@@ -97,7 +97,7 @@ export function buildLocalBusiness(origin: string, name: string, local: LocalFac
   };
 }
 
-export function buildLocalPlan(targetUrl: string, title: string | null, local: LocalFacts): string {
+export function buildLocalPlan(targetUrl: string, title: string | null, local: LocalFacts, listing: string | null, search: string, social: { network: string; url: string }[]): string {
   const b = local.business;
   const phone = b?.phone || local.phones[0];
   const todo: string[] = [];
@@ -135,6 +135,23 @@ export function buildLocalPlan(targetUrl: string, title: string | null, local: L
     '   "openingHoursSpecification": [{ "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday"], "opens": "09:00", "closes": "17:00" }]',
     "",
     "4. Paste it into a <script type=\"application/ld+json\"> tag. Test it at https://search.google.com/test/rich-results",
+    "",
+    "## Do you have a Google listing, and is it yours?",
+    listing ? `Your site links to this place on Google: ${listing}` : "Your site does not link to a listing, so check it by hand:",
+    `1. Open this search: ${search}`,
+    "2. If your business is not there, create a free profile at https://www.google.com/business/",
+    "3. If it is there and shows an option to claim it, nobody has claimed it yet. Claim it with the Google account of the business.",
+    "4. Verify it. Google shows which way is available for you. Until then you may not be able to manage everything that customers see.",
+    "5. Link to the listing from your contact page.",
+    "",
+    "## Social profiles",
+    social.length ? `Found on your site: ${social.map((x) => `${x.network} (${x.url})`).join(", ")}` : "No social profiles were found on your site.",
+    "",
+    "- Choose the one or two networks your customers use. For most local businesses that is Facebook or Instagram.",
+    "- Use the same name, address, phone and website everywhere.",
+    "- Post on a pace you can keep, for example once a week: finished work, new offers, answers to questions, changes in opening hours.",
+    "- Link each post to the page that fits it, not always to the start page.",
+    "- Google has not confirmed social posts as a direct ranking factor. They bring visitors, reviews and people who search for your name.",
     "",
     "## Google Business Profile checklist",
     "This part is not checked automatically. Go through it yourself.",

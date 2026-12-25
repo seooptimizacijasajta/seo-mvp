@@ -1,5 +1,6 @@
 import { BOT_WALL_MESSAGE } from "./botWall.js";
 import { FILL_IN, buildLocalBusiness, buildLocalPlan } from "./localSeo.js";
+import { googleListing, mapsSearch, socialProfiles } from "./profiles.js";
 import type { SiteFacts } from "./siteAudit.js";
 import { type CheckResult, type SiteReport, problems } from "./siteChecks.js";
 
@@ -118,6 +119,72 @@ add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 X-Frame-Options stops other sites from showing your pages in a frame. Leave it out if a partner needs to embed them.
 `;
 
+const SPEED = `Faster loading: compression and browser caching
+
+Images, fonts, styles and scripts are kept in the visitor's browser, so the next page opens faster.
+These lines do not make a slow server faster. If the report shows a long response time, turn on page caching at your host first.
+
+Before you start
+- Make a copy of your .htaccess file. One wrong character can take the site offline. To undo it, put the copy back.
+- Add these lines at the end of your file. Do not replace the whole file.
+- Skip this if a caching plugin or your host already does it. The report shows whether compression is on.
+- After you change a style or script, give the file a new name or a version such as style.css?v=2, or visitors can see the old one for up to a week.
+
+Apache or LiteSpeed (.htaccess):
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml application/xml application/javascript text/javascript application/json image/svg+xml
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType image/avif "access plus 1 month"
+  ExpiresByType image/gif "access plus 1 month"
+  ExpiresByType image/svg+xml "access plus 1 month"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType text/css "access plus 1 week"
+  ExpiresByType application/javascript "access plus 1 week"
+  ExpiresByType text/javascript "access plus 1 week"
+</IfModule>
+
+nginx (inside the server block):
+
+gzip on;
+gzip_types text/plain text/css application/xml application/javascript application/json image/svg+xml;
+location ~* \\.(jpg|jpeg|png|webp|avif|gif|svg)$ { expires 30d; }
+location ~* \\.woff2$ { expires 1y; }
+location ~* \\.(css|js)$ { expires 7d; }
+`;
+
+/** Every line starts with #, so nothing changes until the owner decides. */
+function redirectLines(s: SiteFacts): string {
+  const quote = (v: string) => v.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&").replace(/"/g, "%22");
+  const lines = s.permalinks.filter((p) => p.suggestion).flatMap((p) => {
+    const from = new URL(p.url);
+    const to = new URL(p.suggestion!).pathname;
+    if (from.search)
+      return ["#", `# ${p.url}`, `# RewriteCond %{QUERY_STRING} "^${quote(from.search.slice(1))}$"`, `# RewriteRule "^${quote(decodeURIComponent(from.pathname).slice(1))}$" "${to}?" [R=301,L]`];
+    return ["#", `# ${p.url}`, `# RedirectMatch 301 "^${quote(decodeURIComponent(from.pathname))}$" "${to}"`];
+  });
+  return [
+    `Suggested redirects for ${s.host}`,
+    "",
+    "Nothing here is active. For each address you decide to change:",
+    "1. Check in Google Search Console whether the old address brings visitors. If it does, it is usually better to leave it.",
+    "2. Rename the page in your system first, and check the suggested name. Software chose it.",
+    "3. Copy the matching line into .htaccess and remove the # at the start.",
+    "4. Open the old address and check that it leads to the new one. Then update your links and the sitemap.",
+    "",
+    "WordPress: an SEO or redirect plugin can do step 3 for you. nginx needs different lines, so ask your host.",
+    "Lines with RewriteCond need RewriteEngine On once at the top of the file.",
+    "",
+    ...lines,
+    "",
+  ].join("\n");
+}
+
 export function buildFixPackFiles(s: SiteFacts, r: SiteReport): Record<string, string> {
   const { origin } = s;
   const start = s.pages[0];
@@ -154,6 +221,8 @@ export function buildFixPackFiles(s: SiteFacts, r: SiteReport): Record<string, s
     business: s.pages.map((x) => x.local.business).find((b) => b && (b.street || b.city)) || s.pages.map((x) => x.local.business).find(Boolean) || null,
   };
 
+  const hrefs = s.pages.flatMap((x) => x.links.map((l) => l.href));
+
   const readme = [
     `SEO Fix Pack for ${s.host}`,
     `Checked ${s.checkedAt}, ${r.pagesRead} page(s) read, score ${r.score} of 100`,
@@ -166,13 +235,17 @@ export function buildFixPackFiles(s: SiteFacts, r: SiteReport): Record<string, s
     "Details",
     "  pages.csv               Every page that was read: title, description, headings, words, images.",
     "  broken-links-report.csv Links that returned an error.",
+    ...(s.htmlErrors.length ? ["  html-errors.csv         Errors in the HTML code, with the line."] : []),
+    ...(s.permalinks.length ? ["  permalinks.csv          Addresses that could be clearer, with a suggestion for each."] : []),
+    ...(s.permalinks.some((p) => p.suggestion) ? ["  redirects-301.txt       Redirect lines for the addresses you decide to change."] : []),
     "",
     "Files for your website",
     `  robots.txt              ${s.robotsTxt ? "Your current file, with a sitemap line added if it was missing." : "A new file. Your site had none."}`,
     ...(s.sitemapUrls ? ["  (sitemap)               Your site already has one, so no draft is included."] : ["  sitemap.xml             A draft with the pages that were read. Add the missing ones first."]),
     "  schema-ld.json          Structured data for each page. Use the block of the page you are editing.",
     "  local-business.json     Structured data for a local business. See local-seo.md.",
-    "  local-seo.md            Local SEO steps and a Google Business Profile checklist.",
+    "  local-seo.md            Local SEO steps, your Google listing and social profiles.",
+    "  speed-htaccess.txt      Compression and caching lines for Apache, LiteSpeed and nginx.",
     "  security-headers.txt    Lines for Apache and nginx.",
     `  llms.txt                Optional draft for AI tools.${s.llmsTxt ? " Your site already has one, so compare first." : ""}`,
     "",
@@ -186,17 +259,21 @@ export function buildFixPackFiles(s: SiteFacts, r: SiteReport): Record<string, s
     "action-plan.md": actionPlan(r),
     "ai-fix-prompt.md": aiPrompt(r),
     "pages.csv": csv(
-      ["url", "status", "response_ms", "title", "title_length", "description", "description_length", "h1_count", "words", "images", "images_without_alt", "canonical", "hidden_from_search", "structured_data"],
-      s.pages.map((x) => [x.url, x.status, x.ms, x.facts.title, x.facts.title?.length ?? 0, x.facts.description, x.facts.description?.length ?? 0, x.facts.h1Count, x.words, x.facts.imagesTotal, x.facts.imagesMissingAlt, x.facts.canonical, x.noindex ? "yes" : "no", x.facts.hasJsonLd ? "yes" : "no"]),
+      ["url", "status", "response_ms", "clicks_from_start", "title", "title_length", "description", "description_length", "h1_count", "words", "html_errors", "images", "images_without_alt", "canonical", "hidden_from_search", "structured_data"],
+      s.pages.map((x) => [x.url, x.status, x.ms, x.depth ?? "", x.facts.title, x.facts.title?.length ?? 0, x.facts.description, x.facts.description?.length ?? 0, x.facts.h1Count, x.words, x.htmlErrors, x.facts.imagesTotal, x.facts.imagesMissingAlt, x.facts.canonical, x.noindex ? "yes" : "no", x.facts.hasJsonLd ? "yes" : "no"]),
     ),
     "broken-links-report.csv": csv(["source_url", "target_url", "status_code", "is_external", "link_text", "note"], s.brokenLinks.map((b) => [b.sourceUrl, b.targetUrl, b.statusCode, b.isExternal, b.anchorText, b.error])),
+    ...(s.htmlErrors.length ? { "html-errors.csv": csv(["url", "line", "column", "error"], s.htmlErrors.map((e) => [e.url, e.line, e.column, e.message])) } : {}),
+    ...(s.permalinks.length ? { "permalinks.csv": csv(["url", "why", "suggestion"], s.permalinks.map((p) => [p.url, p.reasons.join(", "), p.suggestion || "Choose a name yourself"])) } : {}),
+    ...(s.permalinks.some((p) => p.suggestion) ? { "redirects-301.txt": redirectLines(s) } : {}),
     "robots.txt": robots,
     ...(s.sitemapUrls
       ? {}
       : { "sitemap.xml": ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', ...showable.map((x) => `  <url><loc>${xml(x.url)}</loc></url>`), "</urlset>", ""].join("\n") }),
     "schema-ld.json": json(schema),
-    "local-seo.md": buildLocalPlan(s.host, p.title, local),
+    "local-seo.md": buildLocalPlan(s.host, p.title, local, googleListing(hrefs), mapsSearch(local.business?.name || siteName), socialProfiles([...hrefs, ...s.sameAs])),
     "local-business.json": json(buildLocalBusiness(origin, siteName, local)),
+    "speed-htaccess.txt": SPEED,
     "security-headers.txt": SECURITY_HEADERS,
     "llms.txt": [`# ${siteName}`, ...(p.description ? [`> ${p.description}`] : []), "", "## Pages", ...showable.map((x) => `- [${(x.facts.title || new URL(x.url).pathname).replace(/[[\]]/g, "")}](${x.url})${x.facts.description ? `: ${x.facts.description}` : ""}`), ""].join("\n"),
   };

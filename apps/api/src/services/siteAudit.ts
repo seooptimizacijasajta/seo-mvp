@@ -1,7 +1,10 @@
 import { type AiBotAccess, checkAiBots, isAllowed } from "./aiBots.js";
 import { type BrokenLinkItem, type PageFacts, InvalidUrlError, extractLinks, parsePublicUrl, readPageFacts } from "./auditChecks.js";
 import { RETRY_AFTER_MS, isBotWall } from "./botWall.js";
+import { type HtmlError, htmlErrors } from "./htmlCheck.js";
 import { type LocalFacts, readLocalFacts } from "./localSeo.js";
+import { type PermalinkIssue, permalinkIssues } from "./permalinks.js";
+import { type TextFacts, readText } from "./pageText.js";
 
 export const MAX_PAGES = 25;
 const MAX_LINKS = 80;
@@ -65,6 +68,11 @@ export interface PageInfo {
   links: { href: string; anchor: string }[];
   /** Has a link whose text or address looks like an about or contact page. */
   aboutLink: boolean;
+  text: TextFacts;
+  hreflang: { lang: string; href: string }[];
+  /** Clicks from the start page along the pages that were read, or null when no path was seen. */
+  depth: number | null;
+  htmlErrors: number;
 }
 
 export interface SiteFacts {
@@ -94,6 +102,11 @@ export interface SiteFacts {
   sameAs: string[];
   orgName: string | null;
   hasHours: boolean;
+  /** True when every page that was found could be read, so that links between pages can be judged. */
+  complete: boolean;
+  permalinks: PermalinkIssue[];
+  htmlErrors: HtmlError[];
+  htmlChecked: number;
 }
 
 const ABOUT = /\b(about|contact|kontakt|impressum|o nama|über uns|contatti|contacto|à propos|who we are)\b/i;
@@ -139,6 +152,13 @@ function pageInfo(f: Fetched): PageInfo {
     mixed,
     local: readLocalFacts(html),
     links: extractLinks(html, f.url),
+    text: readText(html),
+    hreflang: [...html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<link\b[^>]*>/gi)]
+      .map((m) => m[0])
+      .filter((t) => /rel\s*=\s*["']?alternate/i.test(t) && /hreflang/i.test(t))
+      .map((t) => ({ lang: /hreflang\s*=\s*["']?([^"'\s>]+)/i.exec(t)?.[1] || "", href: (/href\s*=\s*["']([^"']+)/i.exec(t.replace(/hreflang\s*=\s*["']?[^"'\s>]+["']?/i, ""))?.[1] || "").replace(/&amp;/g, "&") })),
+    depth: null,
+    htmlErrors: 0,
     aboutLink: [...noScript.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].some(([, a, t]) => ABOUT.test(t.replace(/<[^>]+>/g, " ")) || ABOUT_PATH.test(/href\s*=\s*["']([^"']*)/i.exec(a)?.[1] || "")),
   };
 }
@@ -215,6 +235,7 @@ export async function collectSite(rawUrl: unknown): Promise<SiteFacts> {
     pages: [], pagesFound: 0, badPages: [], robotsTxt: null, sitemapUrl: `${origin}/sitemap.xml`, sitemapUrls: null, llmsTxt: false,
     aiBots: checkAiBots(null, "/"), googlebotAllowed: true, httpRedirects: null, wwwUnified: null, missingPageStatus: null,
     linksChecked: 0, brokenLinks: [], redirectedLinks: 0, sameAs: [], orgName: null, hasHours: false,
+    complete: false, permalinks: [], htmlErrors: [], htmlChecked: 0,
   };
   if (!readable) return base;
 
@@ -259,6 +280,16 @@ export async function collectSite(rawUrl: unknown): Promise<SiteFacts> {
   };
   const first = pageInfo(home);
   const pages = [first];
+  const found: HtmlError[] = [];
+  let htmlChecked = 0;
+  const check = async (info: PageInfo, html: string) => {
+    if (html.length > 1_500_000) return;
+    const errors = await htmlErrors(info.url, html);
+    info.htmlErrors = errors.length;
+    htmlChecked++;
+    found.push(...errors.slice(0, 100));
+  };
+  await check(first, home.body);
   const badPages: SiteFacts["badPages"] = [];
   first.links.forEach((l) => add(l.href));
   (sitemapUrls || []).slice(0, 300).forEach(add);
@@ -276,10 +307,40 @@ export async function collectSite(rawUrl: unknown): Promise<SiteFacts> {
           const info = pageInfo(f);
           pages.push(info);
           info.links.forEach((l) => add(l.href));
+          await check(info, f.body);
         } else if (f.status === 404 || f.status === 410 || (f.status !== null && f.status >= 500)) badPages.push({ url: f.url, status: f.status });
       }
     }),
   );
+
+  // Clicks from the start page, along the links of the pages that were read.
+  const byKey = new Map(pages.map((p) => [key(p.url), p]));
+  first.depth = 0;
+  for (let level = [first]; level.length; ) {
+    const next: PageInfo[] = [];
+    for (const p of level)
+      for (const l of p.links) {
+        const to = byKey.get(key(l.href.replace(/[?#].*$/, "")));
+        if (to && to.depth === null) (to.depth = p.depth! + 1), next.push(to);
+      }
+    level = next;
+  }
+  const complete = taken >= queue.length && walls === 0 && pages.length < MAX_PAGES;
+
+  // Addresses: pages that were read, other links to this site and the sitemap.
+  const titles = new Map(pages.map((p) => [p.url, p.facts.title]));
+  const addresses = new Set<string>(pages.map((p) => p.url));
+  for (const u of [...pages.flatMap((p) => p.links.map((l) => l.href)), ...(sitemapUrls || [])]) {
+    if (addresses.size >= 600) break;
+    try {
+      const x = new URL(u);
+      if (cleanHost(x.hostname) !== host || SKIP_FILE.test(x.pathname) || /\/(wp-|cdn-cgi|cart|checkout|login|admin)/i.test(x.pathname)) continue;
+      if (x.search && !/[?&](p|page_id|id|cat|post|article|product_id|itemid)=/i.test(x.search)) continue;
+      addresses.add(u.replace(/#.*$/, ""));
+    } catch {
+      // not an address
+    }
+  }
 
   // Links: each address once, internal ones first. Pages that were read are known to work.
   const known = new Set(pages.map((p) => key(p.url)));
@@ -320,6 +381,10 @@ export async function collectSite(rawUrl: unknown): Promise<SiteFacts> {
     linksChecked: linksChecked + pages.length,
     brokenLinks,
     redirectedLinks,
+    complete,
+    permalinks: permalinkIssues([...addresses].map((url) => ({ url, title: titles.get(url) ?? null })), addresses, first.facts.siteName),
+    htmlErrors: found,
+    htmlChecked,
     ...siteIdentity(home.body),
   };
 }

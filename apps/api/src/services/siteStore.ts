@@ -3,6 +3,8 @@ import { parsePublicUrl } from "./auditChecks.js";
 
 const FRESH_MS = 30 * 60 * 1000;
 const FALLBACK_MS = 24 * 60 * 60 * 1000;
+/** For a buyer who has just changed the site and wants to see the difference. */
+export const RECHECK_MS = 60 * 1000;
 const MAX_SITES = 60;
 const saved = new Map<string, { site: SiteFacts; at: number }>();
 const running = new Map<string, Promise<SiteFacts>>();
@@ -14,10 +16,10 @@ export const isReadable = (s: SiteFacts) => !s.blocked && s.statusCode !== null 
  * check they saw and the site is not read twice in a row. When a site suddenly shows a protection page,
  * an older readable result is used. Results live in memory only and can be gone after a restart.
  */
-export async function getSite(rawUrl: unknown, now = Date.now()): Promise<SiteFacts> {
+export async function getSite(rawUrl: unknown, now = Date.now(), freshMs = FRESH_MS): Promise<SiteFacts> {
   const key = parsePublicUrl(rawUrl).toString();
   const old = saved.get(key);
-  if (old && now - old.at < FRESH_MS) return old.site;
+  if (old && now - old.at < freshMs) return old.site;
   let job = running.get(key);
   if (!job) {
     job = collectSite(key).finally(() => running.delete(key));

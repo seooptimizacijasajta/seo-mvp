@@ -11,10 +11,13 @@ export const metadata = { alternates: { canonical: "/" } };
 const total = checks.reduce((sum, g) => sum + g.checks.length, 0);
 
 const questions = [
-  ["What does the check read?", `Up to 25 public pages of your site, starting with the address you enter, and up to 80 more links on them. It runs ${total} checks in five areas. Larger sites are checked in part.`],
-  ["What is free and what costs $29?", "Free: the score, the result of every check, and the three main problems explained. The Fix Pack for $29 explains all problems, names the pages concerned, and adds the PDF report, the plan, the AI fix file and the website files. It is a one-time payment for one website, and you can download it for 30 days."],
+  ["What does the check read?", `Up to 25 public pages of your site, starting with the address you enter, and up to 80 more links on them. It runs ${total} checks in six areas. Larger sites are checked in part.`],
+  ["What is free and what costs $29?", "Free: the score, the result of every check, and the three main problems explained. The Fix Pack for $29 explains all problems, names the pages concerned, and adds the PDF report, the plan, the AI fix file and the website files. For 30 days you can check the site again and see what is fixed. It is a one-time payment for one website."],
   ["What is the AI fix file?", "A text file with your problems and clear instructions. You give it to ChatGPT, Claude or Cursor, and the assistant goes through the fixes with you, one at a time. You need your own account with that assistant."],
+  ["Can I see whether my changes worked?", "Yes. After a purchase, use “Check again and compare” in the same browser. You see the old and new score, what is fixed and what is left. It works for 30 days for the website you bought the pack for."],
+  ["Do you grade the quality of my content?", "Not as a whole, because no software can say how good a text is for your customers. The check looks at things that can be measured: repeated texts, pages that compete with each other, very long sentences and long texts without subheadings."],
   ["Will this put me first on Google?", "No tool can promise that. The pack helps you fix technical basics. Rankings also depend on your content, your competitors and links from other sites."],
+  ["Do you check my Google listing and social profiles?", "We check whether your site links to them. Nobody can see from outside whether a Google listing is verified, so the pack gives you a ready search link and the steps to claim and verify it."],
   ["Do you check whether ChatGPT mentions my business?", "No. We check whether AI search tools are allowed to read your site and can understand it. Whether they mention you is their decision, and it changes from answer to answer."],
   ["Why can some websites not be checked?", "Some servers show a security page to automated visitors. We do not go around it. You cannot buy a pack for a site that we could not read."],
   ["Can you make the changes for me?", `Yes, as a separate service with its own quote. It is not part of the Fix Pack and is not sold through Paddle. Write to ${SITE.email} or on WhatsApp, ${SITE.phone}.`],
@@ -93,7 +96,7 @@ export default function Page() {
           </div>
           <ul>
             <li><b>No account</b>Enter an address and read the result.</li>
-            <li><b>No subscription</b>One payment for one website.</li>
+            <li><b>No subscription</b>One payment for one website, with new checks for 30 days.</li>
             <li><b>No invented numbers</b>Every finding comes from a page you can open.</li>
           </ul>
         </div>

@@ -21,7 +21,7 @@ export default function Terms() {
       <h2>Price and payment</h2>
       <p>The SEO Fix Pack costs $29 as a one-time payment. Tax may apply and is shown at checkout. Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders, handles order-related inquiries and processes returns. The <a href="https://www.paddle.com/legal/buyer-terms">Paddle Buyer Terms</a> apply to the payment.</p>
       <h2>Delivery</h2>
-      <p>The ZIP file downloads in your browser after the payment is confirmed. The transaction ID lets you download it again for 30 days after the purchase. A new download can be made from a new check of the website, so the content can change. Keep a copy of the file.</p>
+      <p>The ZIP file downloads in your browser after the payment is confirmed. The transaction ID lets you download it again for 30 days after the purchase. Within the same 30 days you can also check the same website again. A new download can be made from a new check of the website, so the content can change. Keep a copy of the file.</p>
       <h2>Use of the files</h2>
       <p>You may use and change the files for the website you bought them for, including for a client. You may not resell the pack as your own automated service.</p>
       <h2>Ownership</h2>

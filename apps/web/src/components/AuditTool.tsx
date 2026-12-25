@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE, normalizeUrl } from "../lib/api";
-import type { Report } from "../lib/report";
+import { type Baseline, type Report, compare, dateOf } from "../lib/report";
+import checks from "../data/checks.json";
 import { BuyFixPackCard } from "./BuyFixPackCard";
 import { Findings, Sheet } from "./ReportView";
 
+const TOTAL = checks.reduce((sum, g) => sum + g.checks.length, 0);
 const STEPS = ["Opening the start page", "Reading robots.txt and the sitemap", "Reading pages, up to 25", "Checking the links", "Writing the report"];
 
 export function AuditTool({ sample }: { sample: React.ReactNode }) {
@@ -15,6 +17,12 @@ export function AuditTool({ sample }: { sample: React.ReactNode }) {
   const [error, setError] = useState("");
   const [report, setReport] = useState<Report | null>(null);
   const [bought, setBought] = useState(false);
+  const [first, setFirst] = useState<Baseline | null>(null);
+  const deliver = useCallback((full: Report, before: Baseline | null) => {
+    setReport(full);
+    setFirst(before);
+    setBought(true);
+  }, []);
   const result = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,6 +48,7 @@ export function AuditTool({ sample }: { sample: React.ReactNode }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || `The check did not finish (HTTP ${res.status}). Try again in a moment.`);
       setBought(false);
+      setFirst(null);
       setReport(data.report);
     } catch (err: any) {
       setError(err instanceof TypeError ? "The check could not be reached. Look at your connection and try again." : err?.message || "The check did not finish. Try again in a moment.");
@@ -54,7 +63,7 @@ export function AuditTool({ sample }: { sample: React.ReactNode }) {
         <div className="wrap hero-grid">
           <div className="hero-text">
             <h1>Check what is holding your website back in Google search</h1>
-            <p className="lead">55 checks on up to 25 pages: technical SEO, content, AI search, security and local SEO. The score and the three main problems are free.</p>
+            <p className="lead">{TOTAL} checks on up to 25 pages: technical SEO, content, structure, AI search, security and local SEO. The score and the three main problems are free.</p>
             <form onSubmit={run} noValidate>
               <label htmlFor="site">Website address</label>
               <div className="field">
@@ -73,17 +82,39 @@ export function AuditTool({ sample }: { sample: React.ReactNode }) {
       <div className="wrap" ref={result} style={{ scrollMarginTop: "12px" }}>
         {report ? (
           <section className="result" aria-label={`Report for ${report.host}`}>
-            {bought ? <p role="status" className="notice success">Your Fix Pack has been downloaded. The full report is below.</p> : null}
+            {bought && !first ? <p role="status" className="notice success">Your Fix Pack has been downloaded. The full report is below.</p> : null}
             <h2>Report for {report.host}</h2>
+            {first ? <Progress first={first} now={report} /> : null}
             <Sheet report={report} />
             {report.pagesFound > report.pagesRead ? <p className="quiet">{report.pagesRead} of at least {report.pagesFound} pages were read. {report.pagesRead < 25 ? "The site or the time limit stopped the rest." : "One check reads up to 25."}</p> : null}
             <Findings report={report}>
-              {bought ? null : <BuyFixPackCard report={report} onDelivered={(full) => { setReport(full); setBought(true); }} />}
+              {bought ? null : <BuyFixPackCard report={report} onDelivered={deliver} />}
             </Findings>
           </section>
         ) : null}
-        {!report || bought ? <BuyFixPackCard report={null} onDelivered={(full) => { setReport(full); setBought(true); }} /> : null}
+        {!report || bought ? <BuyFixPackCard report={null} onDelivered={deliver} /> : null}
       </div>
     </>
+  );
+}
+
+function Progress({ first, now }: { first: Baseline; now: Report }) {
+  const { fixed, better, worse, left } = compare(first, now);
+  const list = (title: string, items: { id: string; title: string }[], mark: string) =>
+    items.length ? (
+      <div>
+        <h3>{title}</h3>
+        <ul className="results">{items.map((c) => <li key={c.id}><i className={mark} aria-hidden="true" /><span>{c.title}</span></li>)}</ul>
+      </div>
+    ) : null;
+  return (
+    <div className="progress" role="status">
+      <p className="progress-score"><span>{first.score}</span> on {dateOf(first.at)}, <strong>{now.score}</strong> now</p>
+      <p>{fixed.length} {fixed.length === 1 ? "problem" : "problems"} fixed, {left} left.{!fixed.length && !better.length && !worse.length ? " Nothing has changed since the first check. If you did change something, clear the cache of your site and check again." : ""}</p>
+      {list("Fixed", fixed, "pass")}
+      {list("Better, but not done", better, "warn")}
+      {list("New or worse", worse, "fail")}
+      <p className="quiet">A check can read other pages than last time, so a small difference is normal.</p>
+    </div>
   );
 }

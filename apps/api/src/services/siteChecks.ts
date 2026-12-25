@@ -1,14 +1,17 @@
 import type { PageInfo, SiteFacts } from "./siteAudit.js";
 import { FILL_IN } from "./localSeo.js";
+import { likeness, wordsOf } from "./pageText.js";
+import { googleListing, mapsSearch, socialProfiles } from "./profiles.js";
 
-export type GroupId = "technical" | "content" | "ai" | "local" | "security";
+export type GroupId = "technical" | "structure" | "content" | "ai" | "local" | "security";
 export type Status = "pass" | "warn" | "fail" | "info" | "skip";
 
 export const GROUPS: { id: GroupId; name: string; weight: number }[] = [
-  { id: "technical", name: "Technical SEO", weight: 30 },
-  { id: "content", name: "Page content", weight: 30 },
-  { id: "ai", name: "AI search", weight: 15 },
-  { id: "security", name: "Security", weight: 15 },
+  { id: "technical", name: "Technical SEO", weight: 25 },
+  { id: "content", name: "Page content", weight: 25 },
+  { id: "structure", name: "Site structure", weight: 15 },
+  { id: "ai", name: "AI search", weight: 13 },
+  { id: "security", name: "Security", weight: 12 },
   { id: "local", name: "Local SEO", weight: 10 },
 ];
 
@@ -60,8 +63,47 @@ const isLocal = (s: SiteFacts) => s.pages.some((p) => p.local.business || p.loca
 const business = (s: SiteFacts) => s.pages.map((p) => p.local.business).find((b) => b && (b.street || b.city)) || s.pages.map((p) => p.local.business).find(Boolean) || null;
 const phones = (s: SiteFacts) => [...new Set(s.pages.flatMap((p) => p.local.phones))];
 const digits = (v: string) => v.replace(/\D/g, "").replace(/^0+/, "").slice(-8);
+const hrefs = (s: SiteFacts) => s.pages.flatMap((p) => p.links.map((l) => l.href));
+const nameOf = (s: SiteFacts) => business(s)?.name || s.orgName || s.pages[0]?.facts.siteName || s.host;
 const NOT_LOCAL = "No phone, map or address was found, so this is not scored. It matters only if you serve customers in a place or an area.";
 const local = (run: Check["run"]): Check["run"] => (s, live) => (isLocal(s) ? run(s, live) : skip(NOT_LOCAL));
+
+const PARTIAL = "Only part of the site was read, so this cannot be judged.";
+const same = (a: string, b: string) => a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
+const langOf = (p: PageInfo) => (p.facts.lang || "").toLowerCase().split("-")[0];
+
+/** Pairs of pages in the same language that pass the test. */
+function pairs(live: PageInfo[], test: (a: PageInfo, b: PageInfo) => boolean): string[] {
+  const out: string[] = [];
+  live.forEach((a, i) => live.slice(i + 1).forEach((b) => langOf(a) === langOf(b) && test(a, b) && out.push(`${a.url} and ${b.url}`)));
+  return out;
+}
+
+/** Title words that set a page apart. Words found in most titles, such as the brand, are left out. */
+function topics(live: PageInfo[]): Map<PageInfo, Set<string>> {
+  const words = new Map(live.map((p) => [p, new Set(wordsOf((p.facts.title || "").toLowerCase()).filter((w) => w.length > 2))]));
+  const times = new Map<string, number>();
+  words.forEach((set) => set.forEach((w) => times.set(w, (times.get(w) || 0) + 1)));
+  return new Map([...words].map(([p, set]) => [p, new Set([...set].filter((w) => times.get(w)! <= Math.max(2, live.length * 0.4)))]));
+}
+
+const LANG_CODE = /^(x-default|[a-z]{2}(-[a-z]{4})?(-[a-z]{2})?)$/i;
+
+function hreflangProblems(live: PageInfo[]): string[] {
+  const out: string[] = [];
+  for (const p of live) {
+    if (!p.hreflang.length) continue;
+    const wrong = p.hreflang.filter((h) => !LANG_CODE.test(h.lang) || /-uk$/i.test(h.lang)).map((h) => h.lang || "empty");
+    if (wrong.length) out.push(`${p.url} (language code that search engines do not know: ${[...new Set(wrong)].join(", ")})`);
+    if (p.hreflang.some((h) => !/^https?:\/\//i.test(h.href))) out.push(`${p.url} (an address without https:// and the domain)`);
+    else if (!p.hreflang.some((h) => same(h.href, p.url))) out.push(`${p.url} (does not list itself)`);
+    for (const h of p.hreflang) {
+      const other = live.find((x) => x !== p && same(x.url, h.href));
+      if (other && !other.hreflang.some((b) => same(b.href, p.url))) out.push(`${p.url} (${other.url} does not link back)`);
+    }
+  }
+  return [...new Set(out)];
+}
 
 export const CHECKS: Check[] = [
   // Technical SEO
@@ -151,6 +193,61 @@ export const CHECKS: Check[] = [
     fix: "Turn on Brotli or gzip compression in your hosting panel or server settings.",
     run: (s) => (/gzip|br|zstd|deflate/i.test(s.headers["content-encoding"] || "") ? ok(`Compression is on (${s.headers["content-encoding"]}).`) : { status: "warn", detail: "The start page was sent without compression." }) },
 
+  { id: "sitemap-clean", group: "technical", title: "The sitemap lists only pages for search", weight: 2, effort: "minutes",
+    fix: "Leave out of the sitemap every page that is hidden with noindex, returns an error, or names another page as the main one. Otherwise you tell Google two different things.",
+    run: (s, live) => {
+      if (!s.sitemapUrls) return skip("There is no sitemap to check.");
+      const listed = new Set(s.sitemapUrls.map((u) => u.replace(/\/+$/, "")));
+      const inMap = (u: string) => listed.has(u.replace(/\/+$/, ""));
+      const where = [
+        ...live.filter((p) => inMap(p.url) && p.noindex).map((p) => `${p.url} (noindex)`),
+        ...live.filter((p) => inMap(p.url) && p.facts.canonical && !same(new URL(p.facts.canonical, p.url).toString(), p.url)).map((p) => `${p.url} (names ${p.facts.canonical} as the main page)`),
+        ...s.badPages.filter((b) => inMap(b.url)).map((b) => `${b.url} (${b.status})`),
+      ];
+      return where.length ? { status: where.length > 3 ? "fail" : "warn", detail: `${n(where.length, "address", "addresses")} in the sitemap should not be there.`, where } : ok("No conflict was found between the sitemap and the pages that were read.");
+    } },
+  { id: "html", group: "technical", title: "The HTML has no clear errors", weight: 1, effort: "longer",
+    fix: "Go through html-errors.csv, which gives the page, line and error. Errors in the header or footer usually repeat on every page, so one correction fixes many. Confirm the result at validator.w3.org. Most of these errors do not affect rankings.",
+    run: (s, live) => {
+      if (!s.htmlChecked) return skip("This could not be checked.");
+      const bad = live.filter((p) => p.htmlErrors > 0).sort((a, b) => b.htmlErrors - a.htmlErrors);
+      return bad.length ? { status: "warn", detail: `${bad.length} of ${n(s.htmlChecked, "page")} ${bad.length === 1 ? "has" : "have"} errors in the HTML code.`, where: bad.map((p) => `${p.url} (${n(p.htmlErrors, "error")})`) } : ok("No errors were found with our HTML checker.");
+    } },
+
+  // Site structure
+  { id: "permalinks", group: "structure", title: "Page addresses are easy to read", weight: 1, effort: "an hour or two",
+    fix: "Use permalinks.csv as a list to decide on. Do not change an address that already brings visitors only to make it look better. When you do change one, add the matching line from redirects-301.txt on the same day.",
+    run: (s) => (s.permalinks.length ? { status: "warn", detail: `${n(s.permalinks.length, "address", "addresses")} could be clearer. This is a small signal, so new pages matter more than old ones.`, where: s.permalinks.map((p) => `${p.url} (${p.reasons.join(", ")})`) } : ok("The addresses use readable words.")) },
+  { id: "depth", group: "structure", title: "Important pages are close to the start page", weight: 2, effort: "an hour or two",
+    fix: "Link to these pages from the menu, the start page or a category page, so that a visitor reaches them in three clicks or fewer.",
+    run: (s, live) => {
+      if (!s.complete) return skip(PARTIAL);
+      const far = live.filter((p) => (p.depth ?? 0) > 3);
+      return far.length ? { status: "warn", detail: `${n(far.length, "page")} ${far.length === 1 ? "is" : "are"} more than three clicks from the start page.`, where: far.map((p) => `${p.url} (${p.depth} clicks)`) } : ok("Every page can be reached in three clicks or fewer.");
+    } },
+  { id: "orphans", group: "structure", title: "Every page is linked from another page", weight: 2, effort: "an hour or two",
+    fix: "Add a link to each of these pages from a related page or the menu. If a page is no longer needed, remove it from the sitemap.",
+    run: (s, live) => {
+      if (!s.complete) return skip(PARTIAL);
+      const lost = live.filter((p) => p.depth === null);
+      return lost.length ? { status: lost.length > live.length / 4 ? "fail" : "warn", detail: `${n(lost.length, "page")} ${lost.length === 1 ? "is" : "are"} in the sitemap, but no link leads to ${lost.length === 1 ? "it" : "them"}.`, where: lost.map((p) => p.url) } : ok("Links lead to every page that was read.");
+    } },
+  { id: "heading-order", group: "structure", title: "Headings follow an order", weight: 1, effort: "an hour or two",
+    fix: "Use H2 for the main parts of the page and H3 inside them, without skipping a level. Choose the size with styles, not with the heading level.",
+    run: (_s, live) => onPages(live, live.filter((p) => p.text.headings.some((h, i, all) => i > 0 && h - all[i - 1] > 1)), "a heading level that is skipped", "Heading levels are not skipped.", undefined, true) },
+  { id: "generic-links", group: "structure", title: "Link texts say where they lead", weight: 1, effort: "an hour or two",
+    fix: "Replace texts such as \"read more\" with the name of the page, for example \"Prices for garden fences\". Readers and Google both use this text.",
+    run: (_s, live) => onPages(live, live.filter((p) => p.text.genericLinks.length > 0), "links with a text that says nothing about the target", "Links have a clear text.", (p) => `${n(p.text.genericLinks.length, "link")}, for example "${p.text.genericLinks[0]}"`, true) },
+  { id: "hreflang", group: "structure", title: "Language versions are connected", weight: 2, effort: "an hour or two",
+    fix: "On every language version, list all versions with hreflang, including the page itself, with full addresses. Each version has to link back to the others.",
+    run: (_s, live) => {
+      const languages = [...new Set(live.map(langOf).filter(Boolean))];
+      if (!live.some((p) => p.hreflang.length))
+        return languages.length > 1 ? { status: "warn", detail: `Pages in ${languages.length} languages were found (${languages.join(", ")}), but they are not connected with hreflang.` } : skip("The pages that were read are in one language.");
+      const where = hreflangProblems(live);
+      return where.length ? { status: where.length > 3 ? "fail" : "warn", detail: `${n(where.length, "problem")} ${where.length === 1 ? "was" : "were"} found in the links between language versions.`, where } : ok("No problems were found in the links between language versions.");
+    } },
+
   // Page content
   { id: "title", group: "content", title: "Every page has a title", weight: 3, effort: "an hour or two",
     fix: "Write a title for each page. Start with what the page is about, then add the brand.",
@@ -194,6 +291,41 @@ export const CHECKS: Check[] = [
   { id: "og", group: "content", title: "Shared links show a title and image", weight: 1, effort: "an hour or two",
     fix: "Add og:title and og:image to each page. An image of 1200 by 630 pixels works well on most networks.",
     run: (_s, live) => onPages(live, live.filter((p) => !p.ogReady), "no title or image for sharing", "Every page that was read has a title and image for sharing.") },
+
+  { id: "social", group: "content", title: "The site links to its social profiles", weight: 1, effort: "longer",
+    fix: "Open a profile on the one or two networks your customers really use, fill in the same name, address and phone, link it from the footer, and post regularly. One active profile is better than five empty ones. It brings visitors and trust, but it is not a direct ranking factor that Google has confirmed.",
+    run: (s) => {
+      const found = socialProfiles([...hrefs(s), ...s.sameAs]);
+      return found.length ? ok(`Profiles were found on ${found.map((f) => f.network).join(", ")}.`) : { status: "warn", detail: "No link to a social profile was found on the pages that were read." };
+    } },
+  { id: "alike", group: "content", title: "Pages differ from each other", weight: 2, effort: "longer",
+    fix: "Decide what makes each page different and say it early in the text. If two pages have the same purpose, keep the better one and redirect the other to it.",
+    run: (_s, live) => {
+      const enough = live.filter((p) => p.text.mainWords >= 80);
+      if (enough.length < 2) return skip("There are not enough pages with text to compare.");
+      const where = pairs(enough, (a, b) => likeness(a.text.sketch, b.text.sketch) >= 0.7);
+      return where.length ? { status: where.length > 3 ? "fail" : "warn", detail: `${n(where.length, "pair")} of pages ${where.length === 1 ? "has" : "have"} mostly the same text.`, where } : ok("The texts of the pages that were read differ.");
+    } },
+  { id: "same-topic", group: "content", title: "Each page has its own topic", weight: 1, effort: "longer",
+    fix: "Check whether these pages answer the same question. If they do, join them or give each one a clear part of the topic, and link between them.",
+    run: (_s, live) => {
+      const own = topics(live);
+      const where = pairs(live.filter((p) => own.get(p)!.size >= 2), (a, b) => {
+        const x = own.get(a)!, y = own.get(b)!;
+        const shared = [...x].filter((w) => y.has(w)).length;
+        return a.facts.title !== b.facts.title && shared / (x.size + y.size - shared) >= 0.75;
+      });
+      return live.length < 2 ? skip("Only one page was read, so there is nothing to compare.") : where.length ? { status: "warn", detail: `${n(where.length, "pair")} of pages ${where.length === 1 ? "has" : "have"} almost the same title words and may compete for the same search.`, where } : ok("The titles point to different topics.");
+    } },
+  { id: "long-sentences", group: "content", title: "Sentences are easy to follow", weight: 1, effort: "longer",
+    fix: "Split sentences of more than about 30 words and put one thought in each. This is a rough count, not a grade for your writing.",
+    run: (_s, live) => {
+      const judged = live.filter((p) => p.text.longSentences !== null);
+      return judged.length ? onPages(judged, judged.filter((p) => p.text.longSentences! > 0.25), "many long sentences", "Most sentences have a comfortable length.", (p) => `${Math.round(p.text.longSentences! * 100)}% of sentences`, true) : skip("There is not enough running text to judge.");
+    } },
+  { id: "subheadings", group: "content", title: "Long texts have subheadings", weight: 1, effort: "an hour or two",
+    fix: "Add an H2 for each part of a long text, so that readers can find what they need.",
+    run: (_s, live) => onPages(live, live.filter((p) => p.text.mainWords > 500 && !p.text.headings.some((h) => h === 2 || h === 3)), "a long text without subheadings", "Long texts are divided with subheadings.", (p) => n(p.text.mainWords, "word"), true) },
 
   // AI search
   { id: "ai-bots", group: "ai", title: "AI search bots may read the site", weight: 3, effort: "minutes",
@@ -269,6 +401,12 @@ export const CHECKS: Check[] = [
       const bad = phones(s).filter((p) => !p.startsWith("+") && !p.startsWith("00"));
       return !phones(s).length ? skip("No phone link was found.") : bad.length ? { status: "warn", detail: `Without a country code: ${bad.slice(0, 3).join(", ")}.` } : ok("Phone links use the country code.");
     }) },
+  { id: "listing", group: "local", title: "The site links to its Google listing", weight: 2, effort: "an hour or two",
+    fix: "Search for your business on Google Maps. If it is not there, create a free Google Business Profile at google.com/business. If it is there and shows an option to claim it, the profile has not been claimed. Claim and verify it, then link to it from your contact page. The full checklist is in local-seo.md.",
+    run: local((s) => {
+      const link = googleListing(hrefs(s));
+      return link ? ok(`A link to a place on Google was found: ${link}. Whether the profile is verified cannot be seen from outside.`) : { status: "warn", detail: "No link to a Google listing was found on the pages that were read. You may still have one, because this check cannot see that.", where: [`Look for it here: ${mapsSearch(nameOf(s))}`] };
+    }) },
   { id: "map", group: "local", title: "Visitors can find the location", weight: 1, effort: "minutes",
     fix: "Add a map or a link to your place on Google Maps to the contact page.",
     run: local((s) => (s.pages.some((p) => p.local.hasMap) ? ok("A map or a link to one was found.") : { status: "warn", detail: "No map or link to a map was found." })) },
@@ -297,6 +435,20 @@ export const CHECKS: Check[] = [
 
 /** The heading when the check finds a problem. */
 const PROBLEM: Record<string, string> = {
+  "listing": "No link to a Google listing",
+  "social": "No links to social profiles",
+  "sitemap-clean": "The sitemap lists pages that should not be there",
+  "html": "Errors in the HTML code",
+  "permalinks": "Page addresses that could be clearer",
+  "depth": "Pages far from the start page",
+  "orphans": "Pages that no link leads to",
+  "heading-order": "Heading levels are skipped",
+  "generic-links": "Links that do not say where they lead",
+  "hreflang": "Language versions are not connected correctly",
+  "alike": "Pages with almost the same text",
+  "same-topic": "Pages that may compete with each other",
+  "long-sentences": "Many long sentences",
+  "subheadings": "Long texts without subheadings",
   "https": "The site is not on HTTPS",
   "http-redirect": "HTTP does not go to HTTPS",
   "www": "Two versions of the site, with and without www",

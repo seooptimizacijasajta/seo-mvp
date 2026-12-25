@@ -40,7 +40,7 @@ export function Sheet({ report }: { report: Report }) {
 /** One mark for each check, in the order of the report. */
 export function Strip({ checks }: { checks: CheckItem[] }) {
   return (
-    <div className="strip" role="img" aria-label={`${checks.length} checks: ${checks.filter((c) => c.status === "fail").length} serious, ${checks.filter((c) => c.status === "warn").length} smaller, ${checks.filter((c) => c.status === "pass").length} fine`}>
+    <div className="strip" style={{ gridTemplateColumns: `repeat(${checks.length}, 1fr)` }} role="img" aria-label={`${checks.length} checks: ${checks.filter((c) => c.status === "fail").length} serious, ${checks.filter((c) => c.status === "warn").length} smaller, ${checks.filter((c) => c.status === "pass").length} fine`}>
       {checks.map((c) => (
         <i key={c.id} className={c.status} title={c.title} />
       ))}

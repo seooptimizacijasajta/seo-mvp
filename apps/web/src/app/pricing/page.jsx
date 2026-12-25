@@ -11,9 +11,10 @@ export const metadata = {
 };
 
 const rows = [
-  ["What you get", "Your score, the result of all 55 checks, and the three main problems explained", "All problems explained, a PDF report, an action plan, an AI fix file and the files listed below"],
+  ["What you get", "Your score, the result of every check, and the three main problems explained", "All problems explained, a PDF report, an action plan, an AI fix file and the files listed below"],
   ["Covers", "Up to 25 pages of a site", "The same pages, for one website per purchase"],
   ["Payment", "None, no account needed", "One-time, no subscription"],
+  ["New checks after your changes", "Yes, with the free result", "Yes, for 30 days, with a comparison of before and after"],
   ["Delivery", "Right away", "Download right after payment, available for 30 days"],
 ];
 

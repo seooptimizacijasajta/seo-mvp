@@ -21,7 +21,9 @@
    "Pages open without errors",
    "Pages are set up for phones",
    "The page language is set",
-   "Pages are sent compressed"
+   "Pages are sent compressed",
+   "The sitemap lists only pages for search",
+   "The HTML has no clear errors"
   ]
  },
  {
@@ -39,7 +41,24 @@
    "Images have alternative text",
    "Pages have enough text",
    "Links have a readable name",
-   "Shared links show a title and image"
+   "Shared links show a title and image",
+   "The site links to its social profiles",
+   "Pages differ from each other",
+   "Each page has its own topic",
+   "Sentences are easy to follow",
+   "Long texts have subheadings"
+  ]
+ },
+ {
+  "id": "structure",
+  "name": "Site structure",
+  "checks": [
+   "Page addresses are easy to read",
+   "Important pages are close to the start page",
+   "Every page is linked from another page",
+   "Headings follow an order",
+   "Link texts say where they lead",
+   "Language versions are connected"
   ]
  },
  {
@@ -77,6 +96,7 @@
   "checks": [
    "The phone number can be tapped",
    "The phone number has a country code",
+   "The site links to its Google listing",
    "Visitors can find the location",
    "Google can read the business details",
    "The address is complete",

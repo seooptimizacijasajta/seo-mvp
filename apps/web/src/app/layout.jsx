@@ -3,7 +3,7 @@ import { SITE } from "../lib/site";
 
 const title = "Technical SEO Audit: What Is Holding Your Site Back?";
 const description =
-  "55 checks on up to 25 pages: technical SEO, content, AI search, security and local SEO. Free score, full report and files for $29, once.";
+  "Free website check on up to 25 pages: technical SEO, content, structure, AI search, security and local SEO. Full report and files for $29, once.";
 
 export const metadata = {
   metadataBase: new URL(SITE.url),

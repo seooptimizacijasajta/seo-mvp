@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import JSZip from "jszip";
 import { API_BASE } from "../lib/api";
-import { type Report, problemsOf } from "../lib/report";
+import { type Baseline, type Report, baselineOf, problemsOf } from "../lib/report";
 
 type PaddleEvent = { name?: string; data?: { transaction_id?: string } };
 
@@ -29,7 +29,7 @@ type Notice = { kind: "info" | "error" | "success"; text: string } | null;
 
 const STORAGE_KEY = "fixPackTransaction";
 
-type SavedPurchase = { id: string; host: string };
+type SavedPurchase = { id: string; host: string; first?: Baseline };
 
 function readSaved(): SavedPurchase | null {
   try {
@@ -37,7 +37,7 @@ function readSaved(): SavedPurchase | null {
     if (!raw) return null;
     if (raw.startsWith("txn_")) return { id: raw, host: "" }; // saved before the website was stored
     const value = JSON.parse(raw);
-    return typeof value?.id === "string" ? { id: value.id, host: String(value.host || "") } : null;
+    return typeof value?.id === "string" ? { id: value.id, host: String(value.host || ""), first: value.first?.states ? value.first : undefined } : null;
   } catch {
     return null;
   }
@@ -78,8 +78,8 @@ async function readJson(res: Response): Promise<any> {
 }
 
 /** With a report: the offer for that website. Without one: only the way back to an earlier purchase. */
-export function BuyFixPackCard({ report, onDelivered }: { report: Report | null; onDelivered: (report: Report) => void }) {
-  const [busy, setBusy] = useState<"checkout" | "download" | null>(null);
+export function BuyFixPackCard({ report, onDelivered }: { report: Report | null; onDelivered: (report: Report, first: Baseline | null) => void }) {
+  const [busy, setBusy] = useState<"checkout" | "download" | "recheck" | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [transactionId, setTransactionId] = useState("");
   const [showRestore, setShowRestore] = useState(false);
@@ -90,11 +90,11 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
     setSaved(readSaved());
   }, []);
 
-  const download = useCallback(async (id: string) => {
+  const download = useCallback(async (id: string, recheck = false) => {
     const txn = id.trim();
     if (!txn) return;
-    setBusy("download");
-    setNotice({ kind: "info", text: "Checking the payment and preparing your files. This can take up to a minute." });
+    setBusy(recheck ? "recheck" : "download");
+    setNotice({ kind: "info", text: recheck ? "Reading your website again. This can take up to a minute or two." : "Checking the payment and preparing your files. This can take up to a minute or two." });
     try {
       let res: Response;
       // Paddle can need a few seconds to mark a new payment as paid.
@@ -102,7 +102,7 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
         res = await fetch(`${API_BASE}/billing/fix-pack`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ transactionId: txn }),
+          body: JSON.stringify({ transactionId: txn, recheck }),
         });
         if (res.status !== 402 || attempt >= 4) break;
         await new Promise((r) => setTimeout(r, 2500));
@@ -110,15 +110,24 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
       const data = await readJson(res);
       if (!res.ok) throw new Error(data.message || `The files could not be prepared (HTTP ${res.status}).`);
 
+      const host = hostOf(data.targetUrl);
+      const old = readSaved();
+      const first = old?.id === txn && old.first ? old.first : baselineOf(data.report);
+      const purchase = { id: txn, host, first };
+      writeSaved(purchase);
+      setSaved(purchase);
+      setTransactionId("");
+      setShowRestore(false);
+      if (recheck) {
+        setNotice(null);
+        onDelivered(data.report, first);
+        return;
+      }
+
       const zip = new JSZip();
       for (const [name, content] of Object.entries(data.files as Record<string, string>)) zip.file(name, content);
       zip.file("seo-report.pdf", await (await import("../lib/pdf")).reportPdf(data.report));
       const blob = await zip.generateAsync({ type: "blob" });
-      const host = hostOf(data.targetUrl);
-      writeSaved({ id: txn, host });
-      setSaved({ id: txn, host });
-      setTransactionId("");
-      setShowRestore(false);
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
       link.download = `fix-pack-${host}.zip`;
@@ -127,7 +136,7 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
       link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 10000);
       setNotice({ kind: "success", text: `Your Fix Pack for ${host} has been downloaded. The full report is also open on this page.` });
-      onDelivered(data.report);
+      onDelivered(data.report, null);
     } catch (err: any) {
       setNotice({ kind: "error", text: err?.message || "The files could not be prepared." });
     } finally {
@@ -210,8 +219,9 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
       {saved ? (
         <div className="saved">
           <p><strong>Your purchase{saved.host ? ` for ${saved.host}` : ""}</strong></p>
-          <p className="quiet">Saved in this browser. Downloads work for 30 days after the purchase. Keep the transaction ID to download on another device: {saved.id}</p>
+          <p className="quiet">Made some changes? Check again and see what is fixed. New checks and downloads work for 30 days after the purchase. Keep the transaction ID to use it on another device: {saved.id}</p>
           <div className="offer-go">
+            <button type="button" className="buy" onClick={() => download(saved.id, true)} disabled={busy !== null}>{busy === "recheck" ? "Checking again..." : "Check again and compare"}</button>
             <button type="button" className="plain" onClick={() => download(saved.id)} disabled={busy !== null}>{busy === "download" ? "Preparing..." : `Download again${saved.host ? ` for ${saved.host}` : ""}`}</button>
             <button
               type="button"
