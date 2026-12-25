@@ -1,4 +1,6 @@
 ﻿import type { FastifyInstance } from "fastify";
+import { BOT_WALL_MESSAGE, isBotWall } from "../services/botWall.js";
+import { parsePublicUrl } from "../services/auditChecks.js";
 
 async function checkUrlOk(target: string): Promise<boolean> {
   const controller = new AbortController();
@@ -23,12 +25,7 @@ export async function registerOnpageLocalRoute(app: FastifyInstance) {
     const body = (req.body || {}) as { url?: string };
     if (!body.url) return reply.code(400).send({ error: "Missing url" });
 
-    let baseUrl: URL;
-    try {
-      baseUrl = new URL(body.url);
-    } catch {
-      return reply.code(400).send({ error: "Invalid URL" });
-    }
+    const baseUrl = parsePublicUrl(body.url);
 
     const started = Date.now();
     let status: number | null = null;
@@ -39,12 +36,15 @@ export async function registerOnpageLocalRoute(app: FastifyInstance) {
       const res = await fetch(baseUrl.toString(), {
         headers: { "User-Agent": "WebSEOSolutionsAudit/1.0 (+https://app.webseosolutions.net/)" },
         redirect: "follow",
+        signal: AbortSignal.timeout(15000),
       });
       status = res.status;
       if (status === 403) blockedReason = "Blocked by WAF / Firewall (HTTP 403)";
       else if (status === 429) blockedReason = "Rate limited by target server (HTTP 429)";
       else if (status >= 500) blockedReason = `Target server error (HTTP ${status})`;
       html = await res.text();
+      if (!blockedReason && isBotWall(status, html)) blockedReason = BOT_WALL_MESSAGE;
+      if (blockedReason) html = "";
     } catch (err: any) {
       blockedReason = err?.message || "Failed to fetch target HTML";
     }

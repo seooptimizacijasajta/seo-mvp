@@ -12,6 +12,7 @@ interface QuickAuditReport {
   status?: number;
   brokenLinksCount?: number;
   hasLlmsTxt?: boolean;
+  aiBots?: { bot: string; use: "search" | "training"; allowed: boolean }[];
   [key: string]: any;
 }
 
@@ -58,6 +59,11 @@ function toReport(data: any): QuickAuditReport {
     brokenLinksCount: data.brokenLinks?.length ?? 0,
     hasLlmsTxt: Boolean(data.llms?.llmsTxtExists),
   };
+}
+
+function blockedAi(bots: { bot: string; use: string; allowed: boolean }[]): string {
+  const names = bots.filter((b) => b.use === "search" && !b.allowed).map((b) => b.bot);
+  return names.length ? `Blocked in robots.txt: ${names.join(", ")}` : "";
 }
 
 async function errorText(res: Response, fallback: string): Promise<string> {
@@ -251,8 +257,8 @@ export function AuditFixPackPanel() {
   };
 
   const crawlBlockMessage = useMemo(
-    () => getCrawlBlockMessage(onpageLocal?.status ?? report?.status, onpageLocal?.blockedReason),
-    [onpageLocal?.status, onpageLocal?.blockedReason, report?.status]
+    () => getCrawlBlockMessage(onpageLocal?.status ?? report?.status, onpageLocal?.blockedReason ?? (report?.blocked ? "The website showed a bot protection page instead of its content" : null)),
+    [onpageLocal?.status, onpageLocal?.blockedReason, report?.status, report?.blocked]
   );
 
   const filteredLinks = useMemo(() => {
@@ -323,7 +329,7 @@ export function AuditFixPackPanel() {
 
         {crawlBlockMessage && (
           <div style={{ padding: "14px 16px", marginBottom: "18px", borderRadius: "12px", backgroundColor: "#fffbeb", border: "1px solid #fcd34d", color: "#92400e", fontSize: "14px", fontWeight: 600 }}>
-            {crawlBlockMessage}. The page could not be read, so some results are empty.
+            {crawlBlockMessage}. The page could not be read, so some results are empty. Try again in a few minutes.
           </div>
         )}
 
@@ -340,6 +346,7 @@ export function AuditFixPackPanel() {
             <div style={metricCard}><div style={metricLabel}>Response time</div><div style={metricValue}>{report.ttfbMs ?? "—"} ms</div><div style={metricSub}>HTTP {report.status ?? "—"}</div></div>
             <div style={metricCard}><div style={metricLabel}>Broken links</div><div style={{ ...metricValue, color: (report.brokenLinksCount ?? 0) > 0 ? "#dc2626" : "#059669" }}>{crawlBlockMessage ? "—" : report.brokenLinksCount ?? 0}</div><div style={metricSub}>{crawlBlockMessage ? "Not checked" : `of ${report.linksChecked ?? 0} links checked`}</div></div>
             <div style={metricCard}><div style={metricLabel}>llms.txt</div><div style={{ ...metricValue, color: "#13243a" }}>{crawlBlockMessage ? "—" : report.hasLlmsTxt ? "Found" : "Not found"}</div><div style={metricSub}>Optional file for AI tools</div></div>
+            {report.aiBots && <div style={metricCard}><div style={metricLabel}>AI search bots</div><div style={metricValue}>{crawlBlockMessage ? "—" : `${report.aiBots.filter((b) => b.use === "search" && b.allowed).length} of ${report.aiBots.filter((b) => b.use === "search").length} allowed`}</div><div style={metricSub}>{crawlBlockMessage ? "Not checked" : blockedAi(report.aiBots) || "ChatGPT, Claude and Perplexity, by robots.txt"}</div></div>}
           </div>
         )}
 

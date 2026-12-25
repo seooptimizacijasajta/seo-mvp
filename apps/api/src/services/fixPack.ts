@@ -1,4 +1,6 @@
 import type { SiteAuditReport } from "./auditChecks.js";
+import { BOT_WALL_MESSAGE } from "./botWall.js";
+import { buildLocalBusiness, buildLocalPlan } from "./localSeo.js";
 
 const csvCell = (v: unknown) => {
   let s = String(v ?? "");
@@ -12,10 +14,12 @@ const xml = (s: string) =>
 export function fixPackBlocker(report: SiteAuditReport): string | null {
   const s = report.statusCode;
   if (s === null) return "The website did not respond, so a Fix Pack cannot be created for it.";
+  if (report.blocked) return `${BOT_WALL_MESSAGE}, so a Fix Pack cannot be created for it right now. Try again in a few minutes.`;
   if (s === 401 || s === 403 || s === 429)
     return `The website blocks automated checks (HTTP ${s}), so a Fix Pack cannot be created for it.`;
   if (s >= 400) return `The page returned HTTP ${s}. Check the address and try again.`;
-  if (!report.page.title && report.internalLinks.length === 0)
+  const p = report.page;
+  if (report.internalLinks.length === 0 && (!p.title || (!p.description && p.h1Count === 0 && p.imagesTotal === 0)))
     return "No readable HTML was found on this page, so a Fix Pack cannot be created for it.";
   return null;
 }
@@ -38,6 +42,9 @@ export function pageIssues(report: SiteAuditReport): string[] {
   if (!p.hasJsonLd) out.push("Add structured data. A starting point is in schema-ld.json.");
   if (!report.robotsTxt) out.push("Publish robots.txt. A ready file is included.");
   if (!report.sitemapFound) out.push("Publish a sitemap. A draft is in sitemap.xml.");
+  const blockedSearch = report.aiBots.filter((b) => b.use === "search" && !b.allowed);
+  if (blockedSearch.length)
+    out.push(`Review robots.txt: it blocks ${blockedSearch.map((b) => `${b.bot} (${b.product})`).join(", ")}. Allow them if you want to appear in those tools.`);
   if (!report.llms.llmsTxtExists) out.push("Optional: publish llms.txt. A draft is included.");
   if ((report.ttfbMs ?? 0) > 600) out.push(`Improve server response time: ${report.ttfbMs} ms in this check, aim for under 600 ms.`);
   if (report.brokenLinks.length) out.push(`Fix ${report.brokenLinks.length} broken link(s) listed in broken-links-report.csv.`);
@@ -91,6 +98,12 @@ export function buildFixPackFiles(report: SiteAuditReport): Record<string, strin
     `- H1 headings: ${p.h1Count}`,
     `- Broken links: ${report.brokenLinks.length}`,
     "",
+    "## Access for AI tools",
+    report.robotsTxt ? "What robots.txt says for this page:" : "The site has no readable robots.txt, so nothing is blocked there:",
+    ...report.aiBots.map((b) => `- ${b.bot}, ${b.product}: ${b.allowed ? "allowed" : "blocked"}`),
+    "",
+    "Blocking the training bots is your choice. Google-Extended does not affect Google Search. A firewall can block a bot even when robots.txt allows it, and being allowed does not mean that a tool will mention you.",
+    "",
     "## What to do",
     ...(issues.length ? issues.map((x, i) => `${i + 1}. ${x}`) : ["No problems were found in the checks above."]),
     "",
@@ -109,6 +122,7 @@ export function buildFixPackFiles(report: SiteAuditReport): Record<string, strin
       (report.llms.llmsTxtExists ? " Your site already has an llms.txt. Compare before you replace it." : ""),
     "schema-ld.json: paste into a <script type=\"application/ld+json\"> tag after you check the values." +
       (p.hasJsonLd ? " Your page already has structured data, so add only what is missing." : ""),
+    "local-seo.md and local-business.json: for businesses with an address or a service area. Replace the values marked REPLACE THIS before you publish the JSON file.",
     "broken-links-report.csv: links that returned an error.",
     "",
     "Back up your site before you replace any file.",
@@ -128,7 +142,9 @@ export function buildFixPackFiles(report: SiteAuditReport): Record<string, strin
     ].join("\n"),
     "llms.txt": report.llms.generatedLlmsTxt + "\n",
     "ai.txt": `User-Agent: *\nAllow: /\nSitemap: ${report.sitemapUrl}\nLLMs-Txt: ${origin}/llms.txt\n`,
-    "schema-ld.json": JSON.stringify(schema, null, 2) + "\n",
+    "schema-ld.json": JSON.stringify(schema, null, 2).replace(/</g, "\\u003c") + "\n",
+    "local-seo.md": buildLocalPlan(report.targetUrl, p.title, report.local),
+    "local-business.json": JSON.stringify(buildLocalBusiness(origin, p.siteName || p.title || new URL(origin).hostname, report.local), null, 2).replace(/</g, "\\u003c") + "\n",
     "broken-links-report.csv": [
       "source_url,target_url,status_code,is_external,anchor_text,error",
       ...report.brokenLinks.map((b) =>
@@ -137,4 +153,22 @@ export function buildFixPackFiles(report: SiteAuditReport): Record<string, strin
       "",
     ].join("\n"),
   };
+}
+
+const lastGood = new Map<string, { report: SiteAuditReport; at: number }>();
+const KEEP_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Remembers readable results, and returns the last one when the site shows a protection page.
+ * Lives in memory only, so it helps right after checkout but is not guaranteed later.
+ */
+export function readableReport(report: SiteAuditReport, now = Date.now()): SiteAuditReport {
+  if (fixPackBlocker(report) === null) {
+    lastGood.delete(report.targetUrl);
+    lastGood.set(report.targetUrl, { report, at: now });
+    if (lastGood.size > 200) lastGood.delete(lastGood.keys().next().value!);
+    return report;
+  }
+  const saved = lastGood.get(report.targetUrl);
+  return saved && now - saved.at < KEEP_MS ? saved.report : report;
 }

@@ -1,4 +1,7 @@
 ﻿import { URL } from "node:url";
+import { checkAiBots, type AiBotAccess } from "./aiBots.js";
+import { RETRY_AFTER_MS, isBotWall } from "./botWall.js";
+import { readLocalFacts, type LocalFacts } from "./localSeo.js";
 
 export interface BrokenLinkItem {
   sourceUrl: string;
@@ -38,6 +41,10 @@ export interface SiteAuditReport {
   robotsTxt: string | null;
   sitemapFound: boolean;
   sitemapUrl: string;
+  aiBots: AiBotAccess[];
+  local: LocalFacts;
+  /** The site served a bot protection page, so the findings are not about the real page. */
+  blocked: boolean;
 }
 
 export interface PageFacts {
@@ -166,8 +173,14 @@ export async function runSiteAudit(rawUrl: string, maxLinksToCheck = 25): Promis
   const origin = rootUrl.origin;
   const targetUrl = rootUrl.toString();
 
-  const home = await fetchWithTimeout(targetUrl, 10000, "GET");
-  const html = home.res ? await home.res.text() : "";
+  let home = await fetchWithTimeout(targetUrl, 10000, "GET");
+  let html = home.res ? await home.res.text() : "";
+  if (isBotWall(home.res?.status ?? null, html)) {
+    await new Promise((r) => setTimeout(r, RETRY_AFTER_MS));
+    home = await fetchWithTimeout(targetUrl, 10000, "GET");
+    html = home.res ? await home.res.text() : "";
+  }
+  const blocked = isBotWall(home.res?.status ?? null, html);
   const page = readPageFacts(html);
   const title = page.title || rootUrl.hostname;
   const description = page.description || "";
@@ -176,7 +189,7 @@ export async function runSiteAudit(rawUrl: string, maxLinksToCheck = 25): Promis
   const llmsRes = await fetchWithTimeout(`${origin}/llms.txt`, 6000, "GET");
   const llmsFullRes = await fetchWithTimeout(`${origin}/llms-full.txt`, 6000, "HEAD");
   const robotsRes = await fetchWithTimeout(`${origin}/robots.txt`, 6000, "GET");
-  const isText = (r: Response | null) => Boolean(r && r.ok && !/html/i.test(r.headers.get("content-type") || ""));
+  const isText = (r: Response | null) => Boolean(r && r.status === 200 && !/html/i.test(r.headers.get("content-type") || ""));
   const robotsTxt = isText(robotsRes.res) ? (await robotsRes.res!.text()).replace(/^\uFEFF/, "").slice(0, 50000) : null;
   const declaredSitemap = /^\s*sitemap\s*:\s*(\S+)/im.exec(robotsTxt || "");
   const sitemapFound = declaredSitemap
@@ -277,6 +290,9 @@ export async function runSiteAudit(rawUrl: string, maxLinksToCheck = 25): Promis
     linksChecked: uniqueLinks.length,
     robotsTxt,
     sitemapFound,
-    sitemapUrl: declaredSitemap?.[1] || `${origin}/sitemap.xml`
+    sitemapUrl: declaredSitemap?.[1] || `${origin}/sitemap.xml`,
+    aiBots: checkAiBots(robotsTxt, rootUrl.pathname + rootUrl.search),
+    local: readLocalFacts(html),
+    blocked
   };
 }

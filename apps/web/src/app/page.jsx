@@ -5,7 +5,7 @@ import { SITE } from "../lib/site";
 export const metadata = { alternates: { canonical: "/" } };
 
 const questions = [
-  ["What does the audit check?", "One page: server response, title, description, headings, image alt text, structured data, contact links, robots.txt, sitemap and the links on the page. It is a starting point, not a review of a whole website."],
+  ["What does the audit check?", "One page: server response, title, description, headings, image alt text, structured data, contact links, robots.txt, AI search bots, sitemap and the links on the page. It is a starting point, not a review of a whole website."],
   ["What do I get for $29?", "A ZIP file for one website, made from its own content. It is a one-time payment, not a subscription, and you can download the pack again for 30 days. You add the files to your site yourself."],
   ["Will this put me first on Google?", "No tool can promise that. The pack helps you fix technical basics. Rankings also depend on your content, your competitors and links from other sites."],
   ["Why can some websites not be checked?", "Some servers block automated visits. In that case checkout does not open, so you do not pay for an empty pack."],

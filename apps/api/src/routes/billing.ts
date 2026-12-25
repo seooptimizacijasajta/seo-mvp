@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { runSiteAudit } from "../services/auditChecks.js";
-import { buildFixPackFiles, fixPackBlocker } from "../services/fixPack.js";
+import { buildFixPackFiles, readableReport, fixPackBlocker } from "../services/fixPack.js";
 import { limitChecks } from "../services/rateLimit.js";
 import { isValidPaddleSignature, PaymentError, verifyFixPackPurchase } from "../services/paddle.js";
 
@@ -31,7 +31,7 @@ export async function registerBillingRoutes(fastify: FastifyInstance) {
     reply.header("Cache-Control", "no-store");
     try {
       const { auditUrl } = await verifyFixPackPurchase((req.body as any)?.transactionId);
-      const report = await runSiteAudit(auditUrl, 50);
+      const report = readableReport(await runSiteAudit(auditUrl, 50));
       const blocker = fixPackBlocker(report);
       if (blocker) {
         return reply.code(502).send({

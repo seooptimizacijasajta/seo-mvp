@@ -191,7 +191,7 @@ export function BuyFixPackCard({ url }: { url: string }) {
         <div style={{ flex: "1 1 260px" }}>
           <h3 style={{ margin: 0, fontSize: "22px", lineHeight: 1.2, fontWeight: 750, color: "#13243a" }}>SEO Fix Pack, $29</h3>
           <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "#475569" }}>
-            For one website: an action plan, robots.txt, a sitemap draft, structured data, llms.txt, ai.txt and a broken link report. The ZIP downloads after payment and stays available for 30 days.
+            For one website: an action plan, robots.txt, a sitemap draft, structured data, a local SEO plan, llms.txt, ai.txt and a broken link report. The ZIP downloads after payment and stays available for 30 days.
           </p>
         </div>
         <button type="button" onClick={buy} disabled={busy !== null} style={button("#112d50", "#ffffff")}>
