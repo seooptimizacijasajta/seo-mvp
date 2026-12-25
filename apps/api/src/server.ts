@@ -1,6 +1,4 @@
-﻿import { registerBacklinksRoute } from "./routes/backlinks.js";
-import { registerOnpageLocalRoute } from "./routes/onpageLocal.js";
-import { auditRoutes } from "./routes/audit.js";
+﻿import { auditRoutes } from "./routes/audit.js";
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import authPlugin from './plugins/auth';
@@ -39,8 +37,6 @@ async function bootstrap() {
   await app.register(async (audits) => {
     audits.addHook('onRequest', limitChecks);
     await audits.register(auditRoutes);
-    await registerBacklinksRoute(audits);
-    await registerOnpageLocalRoute(audits);
   });
   await app.listen({ port, host });
   app.log.info('API listening on http://' + host + ':' + port);

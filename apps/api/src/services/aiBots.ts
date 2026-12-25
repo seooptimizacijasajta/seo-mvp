@@ -49,17 +49,20 @@ function matches(rule: string, path: string): boolean {
   return !anchored || pos === path.length;
 }
 
+/** Whether robots.txt lets the named bot read the path. */
+export function isAllowed(robotsTxt: string | null, bot: string, path: string, groups = parseGroups(robotsTxt || "")): boolean {
+  const own = groups.filter((g) => g.agents.includes(bot.toLowerCase()));
+  const rules = (own.length ? own : groups.filter((g) => g.agents.includes("*"))).flatMap((g) => g.rules);
+  let best: Rule | null = null;
+  for (const r of rules) {
+    if (!r.path || !matches(r.path, path)) continue;
+    if (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow)) best = r;
+  }
+  return best ? best.allow : true;
+}
+
 /** Reads robots.txt only. A firewall can still block a bot that robots.txt allows. */
 export function checkAiBots(robotsTxt: string | null, path: string): AiBotAccess[] {
   const groups = parseGroups(robotsTxt || "");
-  return BOTS.map((b) => {
-    const own = groups.filter((g) => g.agents.includes(b.bot.toLowerCase()));
-    const rules = (own.length ? own : groups.filter((g) => g.agents.includes("*"))).flatMap((g) => g.rules);
-    let best: Rule | null = null;
-    for (const r of rules) {
-      if (!r.path || !matches(r.path, path)) continue;
-      if (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow)) best = r;
-    }
-    return { ...b, allowed: best ? best.allow : true };
-  });
+  return BOTS.map((b) => ({ ...b, allowed: isAllowed(robotsTxt, b.bot, path, groups) }));
 }

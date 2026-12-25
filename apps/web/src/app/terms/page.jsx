@@ -1,6 +1,6 @@
 import { SITE } from "../../lib/site";
 
-export const metadata = { title: "Terms of Service", description: "Terms for the free page audit and the paid SEO Fix Pack by Web SEO Solutions.", alternates: { canonical: "/terms" } };
+export const metadata = { title: "Terms of Service", description: "Terms for the free website check and the paid SEO Fix Pack by Web SEO Solutions.", alternates: { canonical: "/terms" } };
 
 export default function Terms() {
   return (
@@ -10,7 +10,7 @@ export default function Terms() {
       <h2>Who provides the service</h2>
       <p>{SITE.name} is operated by {SITE.owner}, {SITE.address}. Contact: <a href={`mailto:${SITE.email}`}>{SITE.email}</a>. When you use the service, you enter into an agreement with this operator and accept these terms.</p>
       <h2>What the service does</h2>
-      <p>The free audit checks one public web page and some of the links on it. The SEO Fix Pack is a ZIP file with suggestions and draft files for one website, made automatically from its public content.</p>
+      <p>The free check reads up to 25 public pages of a website and some of the links on them. The SEO Fix Pack is a ZIP file with a full report, suggestions and draft files for one website, made automatically from its public content.</p>
       <h2>Your responsibility</h2>
       <ul>
         <li>Check only websites that you own or are allowed to check.</li>
@@ -21,7 +21,7 @@ export default function Terms() {
       <h2>Price and payment</h2>
       <p>The SEO Fix Pack costs $29 as a one-time payment. Tax may apply and is shown at checkout. Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders, handles order-related inquiries and processes returns. The <a href="https://www.paddle.com/legal/buyer-terms">Paddle Buyer Terms</a> apply to the payment.</p>
       <h2>Delivery</h2>
-      <p>The ZIP file downloads in your browser after the payment is confirmed. The transaction ID lets you download it again for 30 days after the purchase. Each new download is made from the current state of the website, so the content can change. Keep a copy of the file.</p>
+      <p>The ZIP file downloads in your browser after the payment is confirmed. The transaction ID lets you download it again for 30 days after the purchase. A new download can be made from a new check of the website, so the content can change. Keep a copy of the file.</p>
       <h2>Use of the files</h2>
       <p>You may use and change the files for the website you bought them for, including for a client. You may not resell the pack as your own automated service.</p>
       <h2>Ownership</h2>

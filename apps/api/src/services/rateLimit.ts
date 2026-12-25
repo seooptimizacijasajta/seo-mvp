@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 const WINDOW_MS = 60 * 60 * 1000;
-const MAX_CHECKS = 40;
+const MAX_CHECKS = 15;
 const visitors = new Map<string, { count: number; resetAt: number }>();
 
 /**

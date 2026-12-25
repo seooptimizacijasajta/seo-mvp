@@ -3,7 +3,7 @@ import { SITE } from "../lib/site";
 
 const title = "Technical SEO Audit: What Is Holding Your Site Back?";
 const description =
-  "Check a web page for free: response time, broken links, titles, headings and local SEO signals. Get the files to fix it for $29, once.";
+  "55 checks on up to 25 pages: technical SEO, content, AI search, security and local SEO. Free score, full report and files for $29, once.";
 
 export const metadata = {
   metadataBase: new URL(SITE.url),
@@ -34,7 +34,7 @@ export default function RootLayout({ children }) {
               {SITE.name}
             </a>
             <nav aria-label="Main">
-              <a href="/#fix-pack">Fix Pack</a>
+              <a href="/sample-report">Sample</a>
               <a href="/pricing">Pricing</a>
               <a href="/#questions">Questions</a>
               <a href={SITE.portfolio}>About us</a>

@@ -1,0 +1,87 @@
+[
+ {
+  "id": "technical",
+  "name": "Technical SEO",
+  "checks": [
+   "The site opens over HTTPS",
+   "HTTP goes to HTTPS",
+   "One version, with or without www",
+   "The server answers quickly",
+   "robots.txt exists",
+   "Google may read the site",
+   "Pages are not hidden from search",
+   "A sitemap exists",
+   "robots.txt names the sitemap",
+   "Pages have a canonical address",
+   "Canonical addresses point to this site",
+   "Links inside the site work",
+   "Links to other sites work",
+   "Internal links go straight to the page",
+   "Missing pages return a 404",
+   "Pages open without errors",
+   "Pages are set up for phones",
+   "The page language is set",
+   "Pages are sent compressed"
+  ]
+ },
+ {
+  "id": "content",
+  "name": "Page content",
+  "checks": [
+   "Every page has a title",
+   "Titles have a useful length",
+   "Titles are not repeated",
+   "Every page has a meta description",
+   "Descriptions have a useful length",
+   "Descriptions are not repeated",
+   "Every page has a main heading",
+   "There is one main heading",
+   "Images have alternative text",
+   "Pages have enough text",
+   "Links have a readable name",
+   "Shared links show a title and image"
+  ]
+ },
+ {
+  "id": "ai",
+  "name": "AI search",
+  "checks": [
+   "AI search bots may read the site",
+   "Bots that collect training data",
+   "Text is readable without JavaScript",
+   "Structured data is present",
+   "Structured data can be read",
+   "The site says who is behind it",
+   "Official profiles are connected",
+   "There is an about or contact page",
+   "Common questions are answered",
+   "llms.txt"
+  ]
+ },
+ {
+  "id": "security",
+  "name": "Security",
+  "checks": [
+   "Browsers are told to use HTTPS only",
+   "File types cannot be guessed",
+   "Other sites cannot frame your pages",
+   "Referrer information is limited",
+   "A content security policy is set",
+   "Secure pages load only secure files",
+   "Software versions are not shown"
+  ]
+ },
+ {
+  "id": "local",
+  "name": "Local SEO",
+  "checks": [
+   "The phone number can be tapped",
+   "The phone number has a country code",
+   "Visitors can find the location",
+   "Google can read the business details",
+   "The address is complete",
+   "Opening hours are published",
+   "The phone number is the same everywhere"
+  ]
+ }
+]

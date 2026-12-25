@@ -1,14 +1,22 @@
-import { AuditFixPackPanel } from "../components/AuditFixPackPanel";
+import { AuditTool } from "../components/AuditTool";
+import { Sheet } from "../components/ReportView";
+import checks from "../data/checks.json";
+import sample from "../data/sample.json";
 import { FIX_PACK_FILES } from "../lib/files";
+import { dateOf } from "../lib/report";
 import { SITE } from "../lib/site";
 
 export const metadata = { alternates: { canonical: "/" } };
 
+const total = checks.reduce((sum, g) => sum + g.checks.length, 0);
+
 const questions = [
-  ["What does the audit check?", "One page: server response, title, description, headings, image alt text, structured data, contact links, robots.txt, AI search bots, sitemap and the links on the page. It is a starting point, not a review of a whole website."],
-  ["What do I get for $29?", "A ZIP file for one website, made from its own content. It is a one-time payment, not a subscription, and you can download the pack again for 30 days. You add the files to your site yourself."],
+  ["What does the check read?", `Up to 25 public pages of your site, starting with the address you enter, and up to 80 more links on them. It runs ${total} checks in five areas. Larger sites are checked in part.`],
+  ["What is free and what costs $29?", "Free: the score, the result of every check, and the three main problems explained. The Fix Pack for $29 explains all problems, names the pages concerned, and adds the PDF report, the plan, the AI fix file and the website files. It is a one-time payment for one website, and you can download it for 30 days."],
+  ["What is the AI fix file?", "A text file with your problems and clear instructions. You give it to ChatGPT, Claude or Cursor, and the assistant goes through the fixes with you, one at a time. You need your own account with that assistant."],
   ["Will this put me first on Google?", "No tool can promise that. The pack helps you fix technical basics. Rankings also depend on your content, your competitors and links from other sites."],
-  ["Why can some websites not be checked?", "Some servers block automated visits. In that case checkout does not open, so you do not pay for an empty pack."],
+  ["Do you check whether ChatGPT mentions my business?", "No. We check whether AI search tools are allowed to read your site and can understand it. Whether they mention you is their decision, and it changes from answer to answer."],
+  ["Why can some websites not be checked?", "Some servers show a security page to automated visitors. We do not go around it. You cannot buy a pack for a site that we could not read."],
   ["Can you make the changes for me?", `Yes, as a separate service with its own quote. It is not part of the Fix Pack and is not sold through Paddle. Write to ${SITE.email} or on WhatsApp, ${SITE.phone}.`],
 ];
 
@@ -24,51 +32,78 @@ const jsonLd = {
       operatingSystem: "Any",
       provider: { "@id": `${SITE.portfolio}#org` },
       offers: [
-        { "@type": "Offer", name: "Page audit", price: "0", priceCurrency: "USD" },
+        { "@type": "Offer", name: "Website check", price: "0", priceCurrency: "USD" },
         { "@type": "Offer", name: "SEO Fix Pack", price: "29", priceCurrency: "USD" },
       ],
     },
-    { "@type": "Organization", "@id": `${SITE.portfolio}#org`, name: "Web SEO Solutions", url: SITE.portfolio, email: SITE.email },
-    {
-      "@type": "FAQPage",
-      mainEntity: questions.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })),
-    },
+    { "@type": "Organization", "@id": `${SITE.portfolio}#org`, name: "Web SEO Solutions", url: SITE.portfolio, email: SITE.email, sameAs: ["https://www.linkedin.com/in/branislavgrujic"] },
+    { "@type": "FAQPage", mainEntity: questions.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })) },
   ],
 };
 
 export default function Page() {
   return (
     <main>
-      <section className="hero">
+      <AuditTool
+        sample={
+          <figure>
+            <Sheet report={sample} />
+            <figcaption>
+              A real report on {sample.host}, one of our own sites, from {dateOf(sample.checkedAt)}. <a href="/sample-report">Open the full sample</a>
+            </figcaption>
+          </figure>
+        }
+      />
+
+      <section className="sec" id="checks">
         <div className="wrap">
-          <h1>Check what is holding your website back in Google search</h1>
-          <p className="lead">Technical SEO is the foundation. If Google cannot read a page properly, good content is not enough. Check a page for free, and get the files to fix it for $29.</p>
-          <div className="panel">
-            <AuditFixPackPanel />
+          <h2>What the {total} checks cover</h2>
+          <div className="areas">
+            {checks.map((g) => (
+              <div key={g.id} className={g.id}>
+                <h3>{g.name} <span>{g.checks.length}</span></h3>
+                <ul>{g.checks.map((c) => <li key={c}>{c}</li>)}</ul>
+              </div>
+            ))}
           </div>
         </div>
       </section>
+
       <section className="sec" id="fix-pack">
         <div className="wrap">
-          <h2>What is in the Fix Pack</h2>
-          <dl className="files">
-            {FIX_PACK_FILES.map(([name, text]) => (
-              <div key={name}>
-                <dt>{name}</dt>
-                <dd>{text}</dd>
-              </div>
-            ))}
-          </dl>
+          <h2>What you get for $29</h2>
+          <p className="intro">One ZIP file for one website, made from its own pages. You see your score and main problems before you decide. <a href="/sample-report">See a full sample</a></p>
+          <div className="pack">
+            <a href="/sample-seo-report.pdf"><img src="/sample-report-pages.webp" width="760" height="1010" loading="lazy" alt="Two pages of the sample PDF report: the score with five areas, and the list of problems with fixes" /></a>
+            <dl className="files stacked">
+              {FIX_PACK_FILES.map(([name, text]) => (
+                <div key={name}><dt>{name}</dt><dd>{text}</dd></div>
+              ))}
+            </dl>
+          </div>
         </div>
       </section>
+
+      <section className="sec">
+        <div className="wrap maker">
+          <div>
+            <h2>Made by someone who does this for a living</h2>
+            <p>Branislav Grujić has worked in SEO for 22 years, for companies in Belgrade and Melbourne and on his own sites.</p>
+            <p><a href={SITE.portfolio}>See the live projects</a> or <a href="https://www.linkedin.com/in/branislavgrujic">his LinkedIn profile</a>.</p>
+          </div>
+          <ul>
+            <li><b>No account</b>Enter an address and read the result.</li>
+            <li><b>No subscription</b>One payment for one website.</li>
+            <li><b>No invented numbers</b>Every finding comes from a page you can open.</li>
+          </ul>
+        </div>
+      </section>
+
       <section className="sec faq" id="questions">
         <div className="wrap">
           <h2>Questions</h2>
           {questions.map(([q, a]) => (
-            <div key={q}>
-              <h3>{q}</h3>
-              <p>{a}</p>
-            </div>
+            <div key={q}><h3>{q}</h3><p>{a}</p></div>
           ))}
         </div>
       </section>

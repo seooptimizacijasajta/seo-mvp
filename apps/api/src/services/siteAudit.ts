@@ -1,0 +1,327 @@
+import { type AiBotAccess, checkAiBots, isAllowed } from "./aiBots.js";
+import { type BrokenLinkItem, type PageFacts, InvalidUrlError, extractLinks, parsePublicUrl, readPageFacts } from "./auditChecks.js";
+import { RETRY_AFTER_MS, isBotWall } from "./botWall.js";
+import { type LocalFacts, readLocalFacts } from "./localSeo.js";
+
+export const MAX_PAGES = 25;
+const MAX_LINKS = 80;
+const CRAWL_BUDGET_MS = 60_000;
+const LINK_BUDGET_MS = 40_000;
+const UA = "WebSEOSolutionsAudit/1.0 (+https://app.webseosolutions.net/)";
+const SKIP_FILE = /\.(jpe?g|png|gif|webp|avif|svg|ico|pdf|zip|rar|mp[34]|webm|docx?|xlsx?|pptx?|css|js|xml|txt|json|rss)$/i;
+
+export interface Fetched {
+  status: number | null;
+  url: string;
+  hops: number;
+  ms: number;
+  headers: Headers;
+  body: string;
+}
+
+/** Follows redirects by hand, so that every address is checked before it is requested. */
+export async function safeFetch(address: string, { method = "GET", timeoutMs = 10_000 } = {}): Promise<Fetched> {
+  const started = performance.now();
+  let url = address;
+  let hops = 0;
+  const fail = (status: number | null = null): Fetched => ({ status, url, hops, ms: Math.round(performance.now() - started), headers: new Headers(), body: "" });
+  try {
+    for (;;) {
+      url = parsePublicUrl(url).toString();
+      const hopStart = performance.now();
+      const res = await fetch(url, { method, redirect: "manual", signal: AbortSignal.timeout(timeoutMs), headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,*/*;q=0.8" } });
+      const ms = Math.round(performance.now() - hopStart);
+      const location = res.headers.get("location");
+      if (res.status >= 300 && res.status < 400 && location) {
+        void res.body?.cancel().catch(() => {});
+        if (++hops > 6) return fail(res.status);
+        url = new URL(location, url).toString();
+        continue;
+      }
+      if (Number(res.headers.get("content-length") || 0) > 8_000_000) {
+        void res.body?.cancel().catch(() => {});
+        return { status: res.status, url, hops, ms, headers: res.headers, body: "" };
+      }
+      return { status: res.status, url, hops, ms, headers: res.headers, body: method === "HEAD" ? "" : (await res.text()).slice(0, 5_000_000) };
+    }
+  } catch {
+    return fail();
+  }
+}
+
+export interface PageInfo {
+  url: string;
+  status: number;
+  ms: number;
+  facts: PageFacts;
+  words: number;
+  noindex: boolean;
+  questions: number;
+  emptyLinks: number;
+  ogReady: boolean;
+  brokenJsonLd: number;
+  mixed: number;
+  local: LocalFacts;
+  links: { href: string; anchor: string }[];
+  /** Has a link whose text or address looks like an about or contact page. */
+  aboutLink: boolean;
+}
+
+export interface SiteFacts {
+  start: string;
+  origin: string;
+  host: string;
+  checkedAt: string;
+  blocked: boolean;
+  statusCode: number | null;
+  ttfbMs: number | null;
+  headers: Record<string, string>;
+  pages: PageInfo[];
+  pagesFound: number;
+  badPages: { url: string; status: number | null }[];
+  robotsTxt: string | null;
+  sitemapUrl: string;
+  sitemapUrls: string[] | null;
+  llmsTxt: boolean;
+  aiBots: AiBotAccess[];
+  googlebotAllowed: boolean;
+  httpRedirects: boolean | null;
+  wwwUnified: boolean | null;
+  missingPageStatus: number | null;
+  linksChecked: number;
+  brokenLinks: BrokenLinkItem[];
+  redirectedLinks: number;
+  sameAs: string[];
+  orgName: string | null;
+  hasHours: boolean;
+}
+
+const ABOUT = /\b(about|contact|kontakt|impressum|o nama|über uns|contatti|contacto|à propos|who we are)\b/i;
+const ABOUT_PATH = /[\/#-](about|contact|kontakt|impressum|imprint|o-nama|onama|ueber-uns|chi-siamo|contatti|contacto|a-propos|team)/i;
+
+const isHtml = (f: Fetched) => /html/i.test(f.headers.get("content-type") || "") || /^\s*(<!doctype html|<html)/i.test(f.body);
+const isText = (f: Fetched) => f.status === 200 && !isHtml(f) && f.body.trim().length > 0;
+const cleanHost = (h: string) => h.toLowerCase().replace(/^www\./, "");
+
+function pageInfo(f: Fetched): PageInfo {
+  const html = f.body;
+  const facts = readPageFacts(html);
+  const noScript = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1>/gi, " ");
+  const text = noScript.replace(/<head\b[\s\S]*?<\/head>/i, " ").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ");
+  const robots = [...html.matchAll(/<meta\b[^>]*>/gi)].map((m) => m[0]).filter((m) => /name\s*=\s*["']?(robots|googlebot)["'\s>]/i.test(m)).join(" ");
+  const headings = [...noScript.matchAll(/<(h[2-4]|summary|dt)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => m[2].replace(/<[^>]+>/g, " ").trim());
+  const og = (key: string) => new RegExp(`<meta\\b[^>]*property\\s*=\\s*["']og:${key}["'][^>]*content\\s*=\\s*["'][^"']|<meta\\b[^>]*content\\s*=\\s*["'][^"'][^>]*property\\s*=\\s*["']og:${key}["']`, "i").test(html);
+  let brokenJsonLd = 0;
+  for (const m of html.matchAll(/<script[^>]+type\s*=\s*["']?application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      JSON.parse(m[1].trim());
+    } catch {
+      brokenJsonLd++;
+    }
+  }
+  const emptyLinks = [...noScript.matchAll(/<a\b([^>]*href[^>]*)>([\s\S]*?)<\/a>/gi)].filter(
+    ([, attrs, inner]) => !/aria-label|title\s*=/i.test(attrs) && !inner.replace(/<[^>]+>/g, "").trim() && !/alt\s*=\s*["'][^"']/i.test(inner) && !/aria-label/i.test(inner),
+  ).length;
+  const mixed = f.url.startsWith("https:")
+    ? (html.replace(/<!--[\s\S]*?-->/g, "").match(/<(?:img|script|iframe|video|audio|source)\b[^>]*\ssrc\s*=\s*["']http:\/\/|<link\b(?=[^>]*rel\s*=\s*["']?stylesheet)[^>]*href\s*=\s*["']http:\/\//gi) || []).length
+    : 0;
+  return {
+    url: f.url,
+    status: f.status ?? 0,
+    ms: f.ms,
+    facts,
+    words: (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length,
+    noindex: /noindex/i.test(robots) || /noindex/i.test(f.headers.get("x-robots-tag") || ""),
+    questions: headings.filter((h) => h.endsWith("?")).length,
+    emptyLinks,
+    ogReady: og("title") && og("image"),
+    brokenJsonLd,
+    mixed,
+    local: readLocalFacts(html),
+    links: extractLinks(html, f.url),
+    aboutLink: [...noScript.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].some(([, a, t]) => ABOUT.test(t.replace(/<[^>]+>/g, " ")) || ABOUT_PATH.test(/href\s*=\s*["']([^"']*)/i.exec(a)?.[1] || "")),
+  };
+}
+
+async function eachLimited<T>(items: T[], limit: number, until: number, work: (item: T) => Promise<void>) {
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: limit }, async () => {
+      while (next < items.length && Date.now() < until) await work(items[next++]);
+    }),
+  );
+}
+
+async function readSitemap(url: string, host: string): Promise<string[] | null> {
+  const locs = (xml: string) => [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/gi)].map((m) => m[1].replace(/&amp;/g, "&"));
+  const f = await safeFetch(url);
+  if (f.status !== 200 || !/<(urlset|sitemapindex)\b/i.test(f.body)) return null;
+  if (!/<sitemapindex\b/i.test(f.body)) return locs(f.body).slice(0, 5000);
+  const out: string[] = [];
+  for (const child of locs(f.body).slice(0, 4)) {
+    try {
+      if (cleanHost(new URL(child).hostname) !== host) continue;
+    } catch {
+      continue;
+    }
+    const c = await safeFetch(child);
+    if (c.status === 200 && /<urlset\b/i.test(c.body)) out.push(...locs(c.body));
+  }
+  return out.slice(0, 5000);
+}
+
+function siteIdentity(html: string) {
+  const sameAs = new Set<string>();
+  let orgName: string | null = null;
+  let hasHours = false;
+  const walk = (n: any, depth: number) => {
+    if (!n || typeof n !== "object" || depth > 8) return;
+    if (Array.isArray(n)) return n.forEach((x) => walk(x, depth + 1));
+    const types = [n["@type"]].flat().filter((t: unknown) => typeof t === "string") as string[];
+    if (n.openingHours || n.openingHoursSpecification) hasHours = true;
+    if (types.length && !types.some((t) => /^(WebSite|WebPage|BreadcrumbList|ListItem|ImageObject|Question|Answer|FAQPage)$/.test(t))) {
+      if (!orgName && typeof n.name === "string" && (n.address || types.some((t) => /Organization|Business|Person|Corporation|Store/.test(t))) && !types.some((t) => /Article|Posting|Product|Event/.test(t))) orgName = n.name.slice(0, 120);
+      [n.sameAs].flat().forEach((s: unknown) => typeof s === "string" && sameAs.add(s));
+    }
+    Object.values(n).forEach((x) => walk(x, depth + 1));
+  };
+  for (const m of html.matchAll(/<script[^>]+type\s*=\s*["']?application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      walk(JSON.parse(m[1].trim()), 0);
+    } catch {
+      // counted elsewhere
+    }
+  }
+  return { sameAs: [...sameAs], orgName, hasHours };
+}
+
+export async function collectSite(rawUrl: unknown): Promise<SiteFacts> {
+  const asked = parsePublicUrl(rawUrl);
+  let home = await safeFetch(asked.toString());
+  if (isBotWall(home.status, home.body)) {
+    await new Promise((r) => setTimeout(r, RETRY_AFTER_MS));
+    home = await safeFetch(asked.toString());
+  }
+  const blocked = isBotWall(home.status, home.body);
+  const start = new URL(home.url);
+  start.hash = "";
+  const origin = start.origin;
+  const host = cleanHost(start.hostname);
+  const readable = !blocked && home.status !== null && home.status < 400;
+
+  const base: SiteFacts = {
+    start: start.toString(), origin, host, checkedAt: new Date().toISOString(), blocked,
+    statusCode: home.status, ttfbMs: home.status === null ? null : home.ms, headers: Object.fromEntries(home.headers.entries()),
+    pages: [], pagesFound: 0, badPages: [], robotsTxt: null, sitemapUrl: `${origin}/sitemap.xml`, sitemapUrls: null, llmsTxt: false,
+    aiBots: checkAiBots(null, "/"), googlebotAllowed: true, httpRedirects: null, wwwUnified: null, missingPageStatus: null,
+    linksChecked: 0, brokenLinks: [], redirectedLinks: 0, sameAs: [], orgName: null, hasHours: false,
+  };
+  if (!readable) return base;
+
+  const twin = start.hostname.startsWith("www.") ? start.hostname.slice(4) : start.hostname.split(".").length === 2 ? `www.${start.hostname}` : null;
+  const [robots, llms, plain, other, missing] = await Promise.all([
+    safeFetch(`${origin}/robots.txt`),
+    safeFetch(`${origin}/llms.txt`),
+    origin.startsWith("https:") ? safeFetch(`http://${start.hostname}/`, { timeoutMs: 8000 }) : null,
+    twin ? safeFetch(`https://${twin}/`, { timeoutMs: 8000 }) : null,
+    safeFetch(`${origin}/page-that-does-not-exist-${Date.now().toString(36)}`, { timeoutMs: 8000 }),
+  ]);
+  const wall = (f: Fetched) => isBotWall(f.status, f.body);
+  const robotsTxt = isText(robots) ? robots.body.replace(/^\uFEFF/, "").slice(0, 100_000) : null;
+  const declared = /^\s*sitemap\s*:\s*(\S+)/im.exec(robotsTxt || "")?.[1];
+  let sitemapUrl = `${origin}/sitemap.xml`;
+  try {
+    if (declared) sitemapUrl = parsePublicUrl(new URL(declared, origin).toString()).toString();
+  } catch {
+    // An unusable address in robots.txt: the usual place is tried instead.
+  }
+  let sitemapUrls = await readSitemap(sitemapUrl, host);
+  if (!sitemapUrls && !declared) {
+    const second = await readSitemap(`${origin}/sitemap_index.xml`, host);
+    if (second) (sitemapUrls = second), (sitemapUrl = `${origin}/sitemap_index.xml`);
+  }
+
+  // Pages: the start page, then links found on the way, then the sitemap.
+  const key = (u: string) => u.replace(/\/+$/, "").replace(/^https?:\/\/(www\.)?/, "");
+  const seen = new Set<string>([key(start.toString())]);
+  const queue: string[] = [];
+  const add = (u: string) => {
+    try {
+      const x = new URL(u);
+      x.hash = "";
+      if (cleanHost(x.hostname) !== host || !/^https?:$/.test(x.protocol) || x.search || SKIP_FILE.test(x.pathname)) return;
+      if (/\/(wp-admin|wp-login|cart|checkout|login|logout|admin)(\/|\.|$)/i.test(x.pathname) || !isAllowed(robotsTxt, "WebSEOSolutionsAudit", x.pathname)) return;
+      const k = key(x.toString());
+      if (!seen.has(k)) seen.add(k), queue.push(x.toString());
+    } catch {
+      // not an address
+    }
+  };
+  const first = pageInfo(home);
+  const pages = [first];
+  const badPages: SiteFacts["badPages"] = [];
+  first.links.forEach((l) => add(l.href));
+  (sitemapUrls || []).slice(0, 300).forEach(add);
+  const crawlUntil = Date.now() + CRAWL_BUDGET_MS;
+  let walls = 0;
+  let taken = 0;
+  await Promise.all(
+    Array.from({ length: 3 }, async () => {
+      while (taken < queue.length && pages.length < MAX_PAGES && Date.now() < crawlUntil && walls < 3) {
+        const f = await safeFetch(queue[taken++]);
+        if (wall(f)) walls++;
+        else if (f.status !== null && f.status < 400 && isHtml(f)) {
+          const k = key(f.url);
+          if (cleanHost(new URL(f.url).hostname) !== host || pages.some((p) => key(p.url) === k) || pages.length >= MAX_PAGES) continue;
+          const info = pageInfo(f);
+          pages.push(info);
+          info.links.forEach((l) => add(l.href));
+        } else if (f.status === 404 || f.status === 410 || (f.status !== null && f.status >= 500)) badPages.push({ url: f.url, status: f.status });
+      }
+    }),
+  );
+
+  // Links: each address once, internal ones first. Pages that were read are known to work.
+  const known = new Set(pages.map((p) => key(p.url)));
+  const bySource = new Map<string, { source: string; anchor: string; count: number }>();
+  for (const p of pages) for (const l of p.links) if (!bySource.has(l.href)) bySource.set(l.href, { source: p.url, anchor: l.anchor, count: 1 });
+  const candidates = [...bySource.keys()].filter((h) => !known.has(key(h)));
+  const internal = (h: string) => cleanHost(new URL(h).hostname) === host;
+  const targets = [...candidates.filter(internal), ...candidates.filter((h) => !internal(h))].slice(0, MAX_LINKS);
+  const brokenLinks: BrokenLinkItem[] = [];
+  const unclear = new Set([202, 401, 403, 405, 406, 429, 503, 999]);
+  let redirectedLinks = 0;
+  let linksChecked = 0;
+  await eachLimited(targets, 8, Date.now() + LINK_BUDGET_MS, async (href) => {
+    let f = await safeFetch(href, { method: "HEAD", timeoutMs: 6000 });
+    if (f.status === null || f.status >= 400) f = await safeFetch(href, { timeoutMs: 8000 });
+    linksChecked++;
+    if (internal(href) && f.hops > 0 && f.status !== null && f.status < 400) redirectedLinks++;
+    if (f.status !== null && (f.status < 400 || unclear.has(f.status))) return;
+    if (f.status === null && !internal(href) && walls) return;
+    const from = bySource.get(href)!;
+    brokenLinks.push({ sourceUrl: from.source, targetUrl: href, statusCode: f.status, anchorText: from.anchor, isExternal: !internal(href), error: f.status === null ? "No answer" : undefined });
+  });
+
+  return {
+    ...base,
+    pages,
+    pagesFound: Math.max(seen.size, pages.length),
+    badPages,
+    robotsTxt,
+    sitemapUrl,
+    sitemapUrls,
+    llmsTxt: isText(llms),
+    aiBots: checkAiBots(robotsTxt, start.pathname),
+    googlebotAllowed: isAllowed(robotsTxt, "Googlebot", start.pathname),
+    httpRedirects: plain && plain.status !== null && !wall(plain) ? plain.url.startsWith("https:") : null,
+    wwwUnified: other && other.status !== null && !wall(other) ? new URL(other.url).hostname === start.hostname : null,
+    missingPageStatus: wall(missing) ? null : missing.status,
+    linksChecked: linksChecked + pages.length,
+    brokenLinks,
+    redirectedLinks,
+    ...siteIdentity(home.body),
+  };
+}
+
+export { InvalidUrlError };

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
-import { runSiteAudit } from "../services/auditChecks.js";
-import { buildFixPackFiles, readableReport, fixPackBlocker } from "../services/fixPack.js";
+import { buildFixPackFiles, fixPackBlocker } from "../services/fixPack.js";
+import { buildReport } from "../services/siteChecks.js";
+import { getSite } from "../services/siteStore.js";
 import { limitChecks } from "../services/rateLimit.js";
 import { isValidPaddleSignature, PaymentError, verifyFixPackPurchase } from "../services/paddle.js";
 
@@ -31,15 +32,16 @@ export async function registerBillingRoutes(fastify: FastifyInstance) {
     reply.header("Cache-Control", "no-store");
     try {
       const { auditUrl } = await verifyFixPackPurchase((req.body as any)?.transactionId);
-      const report = readableReport(await runSiteAudit(auditUrl, 50));
-      const blocker = fixPackBlocker(report);
+      const site = await getSite(auditUrl);
+      const blocker = fixPackBlocker(site);
       if (blocker) {
         return reply.code(502).send({
           error: "SITE_UNAVAILABLE",
           message: `${blocker} Your payment is safe: use the same transaction ID to try again.`,
         });
       }
-      return { targetUrl: report.targetUrl, files: buildFixPackFiles(report) };
+      const report = buildReport(site);
+      return { targetUrl: site.start, files: buildFixPackFiles(site, report), report };
     } catch (err) {
       if (err instanceof PaymentError) return reply.code(err.statusCode).send({ error: err.code, message: err.message });
       throw err;

@@ -1,18 +1,18 @@
 import { FIX_PACK_FILES } from "../../lib/files";
 import { SITE } from "../../lib/site";
 
-const description = "The page audit is free. The SEO Fix Pack costs $29 once, for one website, with no subscription.";
+const description = "The website check is free. The SEO Fix Pack costs $29 once, for one website, with no subscription.";
 
 export const metadata = {
   title: "Pricing",
   description,
   alternates: { canonical: "/pricing" },
-  openGraph: { type: "website", siteName: SITE.name, title: "Pricing: free audit, $29 Fix Pack", description, url: "/pricing", images: [{ url: "/og.jpg", width: 1200, height: 630, alt: SITE.name }] },
+  openGraph: { type: "website", siteName: SITE.name, title: "Pricing: free check, $29 Fix Pack", description, url: "/pricing", images: [{ url: "/og.jpg", width: 1200, height: 630, alt: SITE.name }] },
 };
 
 const rows = [
-  ["What you get", "An automated check of one page, with the results on screen", "A ZIP file with an action plan and the files listed below, made for your website"],
-  ["Covers", "One page per check, up to 40 checks an hour", "One website per purchase"],
+  ["What you get", "Your score, the result of all 55 checks, and the three main problems explained", "All problems explained, a PDF report, an action plan, an AI fix file and the files listed below"],
+  ["Covers", "Up to 25 pages of a site", "The same pages, for one website per purchase"],
   ["Payment", "None, no account needed", "One-time, no subscription"],
   ["Delivery", "Right away", "Download right after payment, available for 30 days"],
 ];
@@ -24,7 +24,7 @@ export default function Pricing() {
         <h1>Pricing</h1>
         <table>
           <thead>
-            <tr><td></td><th scope="col">Page audit</th><th scope="col">SEO Fix Pack</th></tr>
+            <tr><td></td><th scope="col">Website check</th><th scope="col">SEO Fix Pack</th></tr>
           </thead>
           <tbody>
             <tr><th scope="row">Price</th><td><span className="sum">Free</span></td><td><span className="sum">$29</span></td></tr>
@@ -33,7 +33,7 @@ export default function Pricing() {
             ))}
           </tbody>
         </table>
-        <a className="go" href="/">Check a page for free</a>
+        <div className="offer-go"><a className="buy" href="/">Check my site</a><a href="/sample-report">See a sample report</a></div>
       </div>
       <section className="sec">
         <h2>What is in the Fix Pack</h2>
