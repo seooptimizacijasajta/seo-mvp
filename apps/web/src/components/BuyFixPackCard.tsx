@@ -28,6 +28,29 @@ type Notice = { kind: "info" | "error" | "success"; text: string } | null;
 
 const STORAGE_KEY = "fixPackTransaction";
 
+type SavedPurchase = { id: string; host: string };
+
+function readSaved(): SavedPurchase | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    if (raw.startsWith("txn_")) return { id: raw, host: "" }; // saved before the website was stored
+    const value = JSON.parse(raw);
+    return typeof value?.id === "string" ? { id: value.id, host: String(value.host || "") } : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSaved(value: SavedPurchase | null) {
+  try {
+    if (value) localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    else localStorage.removeItem(STORAGE_KEY);
+  } catch {}
+}
+
+const hostOf = (address: string) => new URL(address).hostname.replace(/^www\./, "");
+
 let paddleScript: Promise<void> | null = null;
 function loadPaddleScript(): Promise<void> {
   if (window.Paddle?.Checkout) return Promise.resolve();
@@ -55,16 +78,12 @@ export function BuyFixPackCard({ url }: { url: string }) {
   const [notice, setNotice] = useState<Notice>(null);
   const [transactionId, setTransactionId] = useState("");
   const [showRestore, setShowRestore] = useState(false);
+  const [saved, setSaved] = useState<SavedPurchase | null>(null);
+  const checkoutHost = useRef("");
   const initialized = useRef(false);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        setTransactionId(saved);
-        setShowRestore(true);
-      }
-    } catch {}
+    setSaved(readSaved());
   }, []);
 
   const download = useCallback(async (id: string) => {
@@ -90,7 +109,11 @@ export function BuyFixPackCard({ url }: { url: string }) {
       const zip = new JSZip();
       for (const [name, content] of Object.entries(data.files as Record<string, string>)) zip.file(name, content);
       const blob = await zip.generateAsync({ type: "blob" });
-      const host = new URL(data.targetUrl).hostname.replace(/^www\./, "");
+      const host = hostOf(data.targetUrl);
+      writeSaved({ id: txn, host });
+      setSaved({ id: txn, host });
+      setTransactionId("");
+      setShowRestore(false);
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
       link.download = `fix-pack-${host}.zip`;
@@ -136,17 +159,16 @@ export function BuyFixPackCard({ url }: { url: string }) {
           eventCallback: (event) => {
             const id = event.data?.transaction_id;
             if (event.name !== "checkout.completed" || !id) return;
-            try {
-              localStorage.setItem(STORAGE_KEY, id);
-            } catch {}
-            setTransactionId(id);
-            setShowRestore(true);
+            const purchase = { id, host: checkoutHost.current };
+            writeSaved(purchase);
+            setSaved(purchase);
             window.Paddle?.Checkout?.close?.();
             void download(id);
           },
         });
         initialized.current = true;
       }
+      checkoutHost.current = hostOf(preview.targetUrl);
       window.Paddle?.Checkout?.open({
         items: [{ priceId: cfg.priceId, quantity: 1 }],
         customData: { audit_url: preview.targetUrl },
@@ -183,10 +205,38 @@ export function BuyFixPackCard({ url }: { url: string }) {
         </p>
       ) : null}
 
+      {saved ? (
+        <div style={{ marginTop: "14px", padding: "14px", borderRadius: "10px", backgroundColor: "#f1f5f9" }}>
+          <p style={{ margin: 0, fontSize: "14px", color: "#0f172a" }}>
+            <strong>Your purchase{saved.host ? ` for ${saved.host}` : ""}</strong>
+          </p>
+          <p style={{ margin: "4px 0 12px 0", fontSize: "13px", color: "#475569", overflowWrap: "anywhere" }}>
+            Saved in this browser. Keep the transaction ID to download on another device: {saved.id}
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
+            <button type="button" onClick={() => download(saved.id)} disabled={busy !== null} style={button("#ffffff", "#0f172a")}>
+              {busy === "download" ? "Preparing..." : `Download again${saved.host ? ` for ${saved.host}` : ""}`}
+            </button>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => {
+                writeSaved(null);
+                setSaved(null);
+                setNotice({ kind: "info", text: "Removed from this browser. The transaction ID still works." });
+              }}
+              style={{ padding: "11px 4px", fontSize: "13px", color: "#334155", background: "none", border: "none", textDecoration: "underline", cursor: "pointer" }}
+            >
+              Remove from this browser
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {showRestore ? (
         <div style={{ marginTop: "14px", display: "flex", flexWrap: "wrap", alignItems: "end", gap: "10px" }}>
           <label style={{ flex: "1 1 260px", fontSize: "13px", fontWeight: 600, color: "#334155" }}>
-            Transaction ID. Keep it: it downloads your pack again.
+            Transaction ID from your purchase
             <input
               type="text"
               value={transactionId}
@@ -201,7 +251,7 @@ export function BuyFixPackCard({ url }: { url: string }) {
         </div>
       ) : (
         <button type="button" onClick={() => setShowRestore(true)} style={{ marginTop: "10px", padding: "6px 0", fontSize: "13px", color: "#334155", background: "none", border: "none", textDecoration: "underline", cursor: "pointer" }}>
-          Already paid? Download again
+          Paid on another device? Enter the transaction ID
         </button>
       )}
     </div>

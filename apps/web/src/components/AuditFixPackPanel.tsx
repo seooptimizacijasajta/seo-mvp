@@ -109,9 +109,20 @@ export function AuditFixPackPanel() {
   const [backlinks, setBacklinks] = useState<BacklinksResponse | null>(null);
   const [riskFilter, setRiskFilter] = useState<"all" | RiskLevel>("all");
 
+  // Every tool needs an address. Never fall back to a sample website.
+  const requireUrl = (): string | null => {
+    if (!url.trim()) {
+      setError("Enter your website address first.");
+      return null;
+    }
+    const target = normalizeUrl(url);
+    setUrl(target);
+    return target;
+  };
+
   const runQuickAudit = async () => {
-    const targetUrl = normalizeUrl(url);
-    setUrl(targetUrl);
+    const targetUrl = requireUrl();
+    if (!targetUrl) return;
     setLoading(true);
     setActiveAction("audit");
     setError(null);
@@ -132,8 +143,8 @@ export function AuditFixPackPanel() {
   };
 
   const runOnpageLocal = async () => {
-    const targetUrl = normalizeUrl(url);
-    setUrl(targetUrl);
+    const targetUrl = requireUrl();
+    if (!targetUrl) return;
     setLoading(true);
     setActiveAction("onpage");
     setError(null);
@@ -155,8 +166,8 @@ export function AuditFixPackPanel() {
   };
 
   const runBacklinksCheck = async () => {
-    const targetUrl = normalizeUrl(url);
-    setUrl(targetUrl);
+    const targetUrl = requireUrl();
+    if (!targetUrl) return;
     setLoading(true);
     setActiveAction("backlinks");
     setError(null);
@@ -179,8 +190,8 @@ export function AuditFixPackPanel() {
   };
 
   const downloadCsv = async () => {
-    const targetUrl = normalizeUrl(url);
-    setUrl(targetUrl);
+    const targetUrl = requireUrl();
+    if (!targetUrl) return;
     setLoading(true);
     setActiveAction("csv");
     setError(null);
@@ -200,8 +211,8 @@ export function AuditFixPackPanel() {
   };
 
   const previewFixPack = async () => {
-    const targetUrl = normalizeUrl(url);
-    setUrl(targetUrl);
+    const targetUrl = requireUrl();
+    if (!targetUrl) return;
     setLoading(true);
     setActiveAction("fixpack");
     setError(null);
@@ -319,7 +330,7 @@ export function AuditFixPackPanel() {
 
         <style>{`.seo-url-input::placeholder { color: #94a3b8; opacity: 1; } .seo-url-input:focus { border-color: #2563eb !important; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }`}</style>
 
-        {error && <div style={{ padding: "12px 16px", marginBottom: "18px", borderRadius: "12px", backgroundColor: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", fontSize: "14px", fontWeight: 500 }}>{error}</div>}
+        {error && <div role="alert" style={{ padding: "12px 16px", marginBottom: "18px", borderRadius: "12px", backgroundColor: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", fontSize: "14px", fontWeight: 500 }}>{error}</div>}
 
         {crawlBlockMessage && (
           <div style={{ padding: "14px 16px", marginBottom: "18px", borderRadius: "12px", backgroundColor: "#fffbeb", border: "1px solid #fcd34d", color: "#92400e", fontSize: "14px", fontWeight: 600 }}>
