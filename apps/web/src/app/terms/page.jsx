@@ -1,6 +1,15 @@
+import { PageSchema } from "../../components/PageSchema";
 import { SITE } from "../../lib/site";
 
-export const metadata = { title: "Terms of Service", description: "Terms for the free website check and the paid SEO Fix Pack by Web SEO Solutions.", alternates: { canonical: "/terms" } };
+const title = "Terms of Service";
+const description = "Terms for the free website check and the paid SEO Fix Pack by Web SEO Solutions.";
+
+export const metadata = {
+  title,
+  description,
+  alternates: { canonical: "/terms" },
+  openGraph: { type: "website", siteName: SITE.name, title, description, url: "/terms", images: [{ url: "/og.jpg", width: 1200, height: 630, alt: SITE.name }] },
+};
 
 export default function Terms() {
   return (
@@ -38,6 +47,7 @@ export default function Terms() {
       <p>See the <a href="/refunds">refund policy</a>.</p>
       <h2>Changes and law</h2>
       <p>We may update these terms. The version published when you buy applies to that purchase. The law of the Republic of Serbia applies, without taking away the protection of mandatory consumer law in your country.</p>
+      <PageSchema path="/terms" name={title} description={description} />
     </main>
   );
 }

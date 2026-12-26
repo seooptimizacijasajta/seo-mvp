@@ -1,6 +1,7 @@
 import { Findings, Sheet } from "../../components/ReportView";
 import sample from "../../data/sample.json";
 import { dateOf } from "../../lib/report";
+import { PageSchema } from "../../components/PageSchema";
 import { SITE } from "../../lib/site";
 
 const description = `A full SEO report on ${sample.host}, one of our own websites, exactly as the tool wrote it.`;
@@ -21,8 +22,10 @@ export default function SampleReport() {
         <a className="buy" href="/sample-seo-report.pdf">Open the sample as PDF</a>
         <a href="/">Check my own site</a>
       </div>
+      <h2 className="report-of">Report for {sample.host}</h2>
       <Sheet report={sample} />
       <Findings report={sample} />
+      <PageSchema path="/sample-report" name="Sample SEO report" description={description} />
     </main>
   );
 }

@@ -36,7 +36,7 @@ figure{margin:0}figcaption{margin-top:12px;font-size:14px;color:#d9e6f5}
 .bars{list-style:none;margin:14px 0 0;padding:0}.bars li{display:grid;grid-template-columns:118px 1fr 32px;gap:12px;align-items:center;padding:5px 0;font-size:15px}.bars b{text-align:right}
 .bar{height:9px;background:#e6eef7}.bar i{display:block;height:100%}
 .result{padding-top:44px}.result h2,.result h1{margin:0 0 18px;font-size:clamp(27px,3.8vw,40px);line-height:1.1;letter-spacing:-.024em;font-weight:760;overflow-wrap:anywhere}
-.result h3{margin:34px 0 10px;font-size:23px;letter-spacing:-.015em;line-height:1.2}.quiet{font-size:14px;color:var(--mute);margin:10px 0}
+.result h2.report-of{margin:40px 0 14px;font-size:26px}.result h3{margin:34px 0 10px;font-size:23px;letter-spacing:-.015em;line-height:1.2}.quiet{font-size:14px;color:var(--mute);margin:10px 0}
 .intro{max-width:66ch;margin:0 0 20px;font-size:17px}
 .problems,.locked,.results,.where{list-style:none;margin:0;padding:0}
 .problem{padding:16px 0 16px 18px;border-top:1px solid var(--line);border-left:5px solid;background:none}.problem.fail{border-left-color:#c2371f}.problem.warn{border-left-color:#e3a008}

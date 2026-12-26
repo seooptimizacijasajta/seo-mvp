@@ -1,4 +1,5 @@
 import { FIX_PACK_FILES } from "../../lib/files";
+import { ORGANIZATION, PageSchema } from "../../components/PageSchema";
 import { SITE } from "../../lib/site";
 
 const description = "The website check is free. The SEO Fix Pack costs $29 once, for one website, with no subscription.";
@@ -50,6 +51,21 @@ export default function Pricing() {
         <p className="doc-p">You can ask for a refund within 14 days of the purchase. See the <a href="/refunds">refund policy</a> and the <a href="/terms">terms</a>.</p>
         <p className="doc-p">The Fix Pack is made by software. You add the files to your website yourself. If you want us to make the changes, that is a separate service with its own quote, and it is not sold through Paddle. Write to <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p>
       </section>
+      <PageSchema
+        path="/pricing"
+        name="Pricing"
+        description={description}
+        extra={[
+          {
+            "@type": "Product",
+            name: "SEO Fix Pack",
+            description: "A PDF report, an action plan, an AI fix file and draft files for one website.",
+            image: `${SITE.url}/og.jpg`,
+            brand: { "@id": ORGANIZATION["@id"] },
+            offers: { "@type": "Offer", price: "29", priceCurrency: "USD", availability: "https://schema.org/InStock", url: `${SITE.url}/pricing` },
+          },
+        ]}
+      />
     </main>
   );
 }

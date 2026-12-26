@@ -1,4 +1,5 @@
 import { AuditTool } from "../components/AuditTool";
+import { JsonLd, ORGANIZATION } from "../components/PageSchema";
 import { Sheet } from "../components/ReportView";
 import checks from "../data/checks.json";
 import sample from "../data/sample.json";
@@ -39,7 +40,7 @@ const jsonLd = {
         { "@type": "Offer", name: "SEO Fix Pack", price: "29", priceCurrency: "USD" },
       ],
     },
-    { "@type": "Organization", "@id": `${SITE.portfolio}#org`, name: "Web SEO Solutions", url: SITE.portfolio, email: SITE.email, sameAs: ["https://www.linkedin.com/in/branislavgrujic"] },
+    ORGANIZATION,
     { "@type": "FAQPage", mainEntity: questions.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })) },
   ],
 };
@@ -110,7 +111,7 @@ export default function Page() {
           ))}
         </div>
       </section>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={jsonLd} />
     </main>
   );
 }

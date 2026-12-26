@@ -1,6 +1,15 @@
+import { PageSchema } from "../../components/PageSchema";
 import { SITE } from "../../lib/site";
 
-export const metadata = { title: "Privacy Policy", description: "What data the Web SEO Solutions audit tool uses, why, and who processes it.", alternates: { canonical: "/privacy" } };
+const title = "Privacy Policy";
+const description = "What data the Web SEO Solutions audit tool uses, why, and who processes it.";
+
+export const metadata = {
+  title,
+  description,
+  alternates: { canonical: "/privacy" },
+  openGraph: { type: "website", siteName: SITE.name, title, description, url: "/privacy", images: [{ url: "/og.jpg", width: 1200, height: 630, alt: SITE.name }] },
+};
 
 export default function Privacy() {
   return (
@@ -37,6 +46,7 @@ export default function Privacy() {
       <p>Server logs are kept for the period set by the hosting provider. Order records are kept as long as the law requires. Messages you send us are kept as long as needed to answer you.</p>
       <h2>Your rights</h2>
       <p>You can ask for access, correction, deletion, restriction or portability of your data, and you can object to its use. Write to us at the address above. You can also complain to the data protection authority in your country.</p>
+      <PageSchema path="/privacy" name={title} description={description} />
     </main>
   );
 }

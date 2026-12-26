@@ -1,6 +1,15 @@
+import { PageSchema } from "../../components/PageSchema";
 import { SITE } from "../../lib/site";
 
-export const metadata = { title: "Refund Policy", description: "Refunds for the SEO Fix Pack: 14 days from purchase.", alternates: { canonical: "/refunds" } };
+const title = "Refund Policy";
+const description = "Refunds for the SEO Fix Pack: 14 days from purchase.";
+
+export const metadata = {
+  title,
+  description,
+  alternates: { canonical: "/refunds" },
+  openGraph: { type: "website", siteName: SITE.name, title, description, url: "/refunds", images: [{ url: "/og.jpg", width: 1200, height: 630, alt: SITE.name }] },
+};
 
 export default function Refunds() {
   return (
@@ -21,6 +30,7 @@ export default function Refunds() {
       <p>If the file did not download or does not open, write to us first. We usually need only the transaction ID to help.</p>
       <h2>Your legal rights</h2>
       <p>This policy does not reduce any rights you have under the consumer law of your country.</p>
+      <PageSchema path="/refunds" name={title} description={description} />
     </main>
   );
 }
