@@ -14,6 +14,7 @@ const total = checks.reduce((sum, g) => sum + g.checks.length, 0);
 const questions = [
   ["What does the check read?", `Up to 25 public pages of your site, starting with the address you enter, and up to 80 more links on them. It runs ${total} checks in six areas. Larger sites are checked in part.`],
   ["What is free and what costs $29?", "Free: the score, the result of every check, and the three main problems explained. The Fix Pack for $29 explains all problems, names the pages concerned, and adds the PDF report, the plan, the AI fix file and the website files. For 30 days you can check the site again and see what is fixed. It is a one-time payment for one website."],
+  ["Is there a plugin for WordPress?", "Yes, it is part of the Fix Pack at no extra cost. It is made from your report. Nothing changes until you turn a fix on, and you can turn each one off again. It works next to Yoast SEO, Rank Math and similar plugins and leaves titles and descriptions to them. It needs WordPress 6.0 and PHP 7.4 or newer. Some work stays with you, such as writing texts."],
   ["What is the AI fix file?", "A text file with your problems and clear instructions. You give it to ChatGPT, Claude or Cursor, and the assistant goes through the fixes with you, one at a time. You need your own account with that assistant."],
   ["Can I see whether my changes worked?", "Yes. After a purchase, use “Check again and compare” in the same browser. You see the old and new score, what is fixed and what is left. It works for 30 days for the website you bought the pack for."],
   ["Do you grade the quality of my content?", "Not as a whole, because no software can say how good a text is for your customers. The check looks at things that can be measured: repeated texts, pages that compete with each other, very long sentences and long texts without subheadings."],
@@ -85,6 +86,17 @@ export default function Page() {
               ))}
             </dl>
           </div>
+        </div>
+      </section>
+
+      <section className="sec" id="wordpress">
+        <div className="wrap">
+          <h2>Includes a plugin for WordPress sites</h2>
+          <p className="intro">It comes with the Fix Pack and already knows what your report found. Install it, press one button for the recommended fixes, then add your own titles, descriptions, image texts and business details.</p>
+          <figure className="shot">
+            <img src="/wordpress-plugin.webp" width="1280" height="760" loading="lazy" alt="The SEO Fix Pack page in WordPress: the score, a button that turns on 10 recommended fixes, and a list of fixes marked as found in the report" />
+            <figcaption>The plugin on our test site.</figcaption>
+          </figure>
         </div>
       </section>
 

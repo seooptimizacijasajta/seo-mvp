@@ -232,6 +232,14 @@ export function buildFixPackFiles(s: SiteFacts, r: SiteReport): Record<string, s
     "  action-plan.md          What to do, in order, with the pages concerned.",
     "  ai-fix-prompt.md        Give it to ChatGPT, Claude or Cursor and work through the fixes together.",
     "",
+    ...(s.wordpress
+      ? [
+          "Your site runs on WordPress",
+          "  web-seo-fix-pack.zip    A plugin that makes many of the fixes for you. Do not unpack it. In WordPress open",
+          "                          Plugins, Add New, Upload Plugin, choose this file, activate it and open SEO Fix Pack.",
+          "",
+        ]
+      : []),
     "Details",
     "  pages.csv               Every page that was read: title, description, headings, words, images.",
     "  broken-links-report.csv Links that returned an error.",

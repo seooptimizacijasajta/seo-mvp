@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { buildFixPackFiles, fixPackBlocker } from "../services/fixPack.js";
+import { buildWpPlugin } from "../services/wpPlugin.js";
 import { buildReport } from "../services/siteChecks.js";
 import { getSite, RECHECK_MS } from "../services/siteStore.js";
 import { limitPaid } from "../services/rateLimit.js";
@@ -41,7 +42,7 @@ export async function registerBillingRoutes(fastify: FastifyInstance) {
         });
       }
       const report = buildReport(site);
-      return { targetUrl: site.start, files: buildFixPackFiles(site, report), report };
+      return { targetUrl: site.start, files: buildFixPackFiles(site, report), wpPlugin: buildWpPlugin(site, report), report };
     } catch (err) {
       if (err instanceof PaymentError) return reply.code(err.statusCode).send({ error: err.code, message: err.message });
       throw err;

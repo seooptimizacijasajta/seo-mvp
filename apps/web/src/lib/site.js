@@ -7,5 +7,5 @@ export const SITE = {
   whatsapp: "https://wa.me/381645644985",
   owner: "Branislav Grujić, trading as Web SEO Solutions",
   address: "Mike Alasa 48, 11158 Belgrade, Serbia",
-  updated: "25 December 2026",
+  updated: "27 December 2026",
 };

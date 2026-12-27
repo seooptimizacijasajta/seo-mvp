@@ -2,6 +2,7 @@ export const FIX_PACK_FILES = [
   ["seo-report.pdf", "The whole report: score, every problem, where it is and how to fix it. Ready to read or send."],
   ["action-plan.md", "What to do, in order of importance, with the pages concerned."],
   ["ai-fix-prompt.md", "Give it to ChatGPT, Claude or Cursor and work through the fixes one by one."],
+  ["web-seo-fix-pack.zip", "For WordPress sites: a plugin made from your report. Turn on the fixes with a button, write titles and descriptions, add image texts, business details and redirects."],
   ["pages.csv", "Every page that was read: title, description, headings, words, images and response time."],
   ["broken-links-report.csv", "Links that returned an error, with the page they are on."],
   ["permalinks.csv, redirects-301.txt", "Addresses that could be clearer, a suggestion for each, and the redirect lines. You decide what to change."],

@@ -520,6 +520,7 @@ export interface SiteReport {
   pagesRead: number;
   pagesFound: number;
   linksChecked: number;
+  wordpress: boolean;
   score: number;
   groups: { id: GroupId; name: string; score: number | null }[];
   counts: { pass: number; warn: number; fail: number; info: number; skip: number };
@@ -545,7 +546,7 @@ export function buildReport(s: SiteFacts): SiteReport {
   const score = Math.round(used.reduce((a, g) => a + g.weight * groups.find((x) => x.id === g.id)!.score!, 0) / Math.max(1, used.reduce((a, g) => a + g.weight, 0)));
   const counts = { pass: 0, warn: 0, fail: 0, info: 0, skip: 0 };
   checks.forEach((c) => counts[c.status]++);
-  return { targetUrl: s.start, host: s.host, checkedAt: s.checkedAt, statusCode: s.statusCode, pagesRead: s.pages.length, pagesFound: s.pagesFound, linksChecked: s.linksChecked, score, groups, counts, checks };
+  return { targetUrl: s.start, host: s.host, checkedAt: s.checkedAt, statusCode: s.statusCode, pagesRead: s.pages.length, pagesFound: s.pagesFound, linksChecked: s.linksChecked, wordpress: s.wordpress, score, groups, counts, checks };
 }
 
 /** Problems first, the ones that weigh most on top. */

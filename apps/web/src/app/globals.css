@@ -75,3 +75,4 @@ figure{margin:0}figcaption{margin-top:12px;font-size:14px;color:#d9e6f5}
 @media(max-width:900px){.hero-grid{grid-template-columns:1fr;gap:36px}.areas{columns:2}.maker,.pack{grid-template-columns:1fr}.pack{gap:26px}}
 @media(max-width:600px){.areas{columns:1}.field{flex-direction:column}.field button{min-height:52px}.sheet{padding:18px 16px}.bars li{grid-template-columns:104px 1fr 28px}.strip{gap:1.5px}.offer{margin-inline:-20px;padding:24px 20px}.locked li,.results li{grid-template-columns:12px 1fr}.locked li>small,.results li>small{grid-column:2}.site-head nav{gap:18px}.price th,.price td{padding-right:10px;font-size:15px}.price .sum{font-size:26px}.files div{grid-template-columns:1fr}.hero{padding:30px 0 40px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.shot{max-width:980px}.shot img{display:block;width:100%;height:auto;border:1px solid #b9c9dc;border-radius:6px}.shot figcaption{color:inherit;opacity:.8}

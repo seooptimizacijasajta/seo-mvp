@@ -13,6 +13,7 @@ export const metadata = {
 
 const rows = [
   ["What you get", "Your score, the result of every check, and the three main problems explained", "All problems explained, a PDF report, an action plan, an AI fix file and the files listed below"],
+  ["WordPress plugin", "No", "Included, made from your report"],
   ["Covers", "Up to 25 pages of a site", "The same pages, for one website per purchase"],
   ["Payment", "None, no account needed", "One-time, no subscription"],
   ["New checks after your changes", "Yes, with the free result", "Yes, for 30 days, with a comparison of before and after"],
@@ -49,7 +50,7 @@ export default function Pricing() {
         <h2>Payment, tax and refunds</h2>
         <p className="doc-p">Prices are in US dollars. Payments are handled by our reseller Paddle, the Merchant of Record for the order. Tax may be added at checkout, depending on your country.</p>
         <p className="doc-p">You can ask for a refund within 14 days of the purchase. See the <a href="/refunds">refund policy</a> and the <a href="/terms">terms</a>.</p>
-        <p className="doc-p">The Fix Pack is made by software. You add the files to your website yourself. If you want us to make the changes, that is a separate service with its own quote, and it is not sold through Paddle. Write to <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p>
+        <p className="doc-p">The Fix Pack is made by software. You add the files or the WordPress plugin to your website yourself. If you want us to make the changes, that is a separate service with its own quote, and it is not sold through Paddle. Write to <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p>
       </section>
       <PageSchema
         path="/pricing"

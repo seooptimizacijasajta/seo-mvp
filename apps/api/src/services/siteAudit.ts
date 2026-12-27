@@ -107,6 +107,8 @@ export interface SiteFacts {
   permalinks: PermalinkIssue[];
   htmlErrors: HtmlError[];
   htmlChecked: number;
+  /** The start page is made by WordPress. */
+  wordpress: boolean;
 }
 
 const ABOUT = /\b(about|contact|kontakt|impressum|o nama|über uns|contatti|contacto|à propos|who we are)\b/i;
@@ -236,6 +238,7 @@ export async function collectSite(rawUrl: unknown): Promise<SiteFacts> {
     aiBots: checkAiBots(null, "/"), googlebotAllowed: true, httpRedirects: null, wwwUnified: null, missingPageStatus: null,
     linksChecked: 0, brokenLinks: [], redirectedLinks: 0, sameAs: [], orgName: null, hasHours: false,
     complete: false, permalinks: [], htmlErrors: [], htmlChecked: 0,
+    wordpress: /\/wp-(?:content|includes)\/|<meta\b[^>]*generator[^>]*WordPress/i.test(home.body) || /api\.w\.org/i.test(home.headers.get("link") || ""),
   };
   if (!readable) return base;
 

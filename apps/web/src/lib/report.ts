@@ -19,6 +19,8 @@ export interface Report {
   pagesRead: number;
   pagesFound: number;
   linksChecked: number;
+  /** Missing in reports made before the plugin existed. */
+  wordpress?: boolean;
   score: number;
   groups: { id: string; name: string; score: number | null }[];
   counts: Record<Status, number>;

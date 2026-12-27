@@ -29,7 +29,7 @@ type Notice = { kind: "info" | "error" | "success"; text: string } | null;
 
 const STORAGE_KEY = "fixPackTransaction";
 
-type SavedPurchase = { id: string; host: string; first?: Baseline };
+type SavedPurchase = { id: string; host: string; first?: Baseline; wordpress?: boolean };
 
 function readSaved(): SavedPurchase | null {
   try {
@@ -37,7 +37,7 @@ function readSaved(): SavedPurchase | null {
     if (!raw) return null;
     if (raw.startsWith("txn_")) return { id: raw, host: "" }; // saved before the website was stored
     const value = JSON.parse(raw);
-    return typeof value?.id === "string" ? { id: value.id, host: String(value.host || ""), first: value.first?.states ? value.first : undefined } : null;
+    return typeof value?.id === "string" ? { id: value.id, host: String(value.host || ""), wordpress: value.wordpress === true, first: value.first?.states ? value.first : undefined } : null;
   } catch {
     return null;
   }
@@ -48,6 +48,25 @@ function writeSaved(value: SavedPurchase | null) {
     if (value) localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
     else localStorage.removeItem(STORAGE_KEY);
   } catch {}
+}
+
+type PluginFiles = Record<string, string>;
+
+/** WordPress wants all files inside one folder of the ZIP. */
+async function pluginZip(files: PluginFiles): Promise<Blob> {
+  const zip = new JSZip();
+  for (const [name, content] of Object.entries(files)) zip.file(`web-seo-fix-pack/${name}`, content);
+  return zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+}
+
+function saveFile(blob: Blob, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
 const hostOf = (address: string) => new URL(address).hostname.replace(/^www\./, "");
@@ -79,21 +98,29 @@ async function readJson(res: Response): Promise<any> {
 
 /** With a report: the offer for that website. Without one: only the way back to an earlier purchase. */
 export function BuyFixPackCard({ report, onDelivered }: { report: Report | null; onDelivered: (report: Report, first: Baseline | null) => void }) {
-  const [busy, setBusy] = useState<"checkout" | "download" | "recheck" | null>(null);
+  const [busy, setBusy] = useState<"checkout" | "download" | "recheck" | "plugin" | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [transactionId, setTransactionId] = useState("");
   const [showRestore, setShowRestore] = useState(false);
   const [saved, setSaved] = useState<SavedPurchase | null>(null);
   const checkoutHost = useRef("");
+  const plugin = useRef<{ id: string; files: PluginFiles } | null>(null);
 
   useEffect(() => {
     setSaved(readSaved());
   }, []);
 
-  const download = useCallback(async (id: string, recheck = false) => {
+  const download = useCallback(async (id: string, want: "download" | "recheck" | "plugin" = "download") => {
+    const recheck = want === "recheck";
     const txn = id.trim();
     if (!txn) return;
-    setBusy(recheck ? "recheck" : "download");
+    const pluginDone = () => setNotice({ kind: "success", text: "The plugin has been downloaded. Do not unpack it. In WordPress open Plugins, Add New, Upload Plugin, choose the file and activate it. Then open SEO Fix Pack in the menu. Make a backup first." });
+    if (want === "plugin" && plugin.current?.id === txn) {
+      saveFile(await pluginZip(plugin.current.files), "web-seo-fix-pack.zip");
+      pluginDone();
+      return;
+    }
+    setBusy(want);
     setNotice({ kind: "info", text: recheck ? "Reading your website again. This can take up to a minute or two." : "Checking the payment and preparing your files. This can take up to a minute or two." });
     try {
       let res: Response;
@@ -113,7 +140,8 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
       const host = hostOf(data.targetUrl);
       const old = readSaved();
       const first = old?.id === txn && old.first ? old.first : baselineOf(data.report);
-      const purchase = { id: txn, host, first };
+      const purchase = { id: txn, host, first, wordpress: data.report?.wordpress === true };
+      if (data.wpPlugin) plugin.current = { id: txn, files: data.wpPlugin };
       writeSaved(purchase);
       setSaved(purchase);
       setTransactionId("");
@@ -123,19 +151,20 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
         onDelivered(data.report, first);
         return;
       }
+      if (want === "plugin") {
+        if (!data.wpPlugin) throw new Error("The plugin could not be prepared. Please try again in a few minutes.");
+        saveFile(await pluginZip(data.wpPlugin), "web-seo-fix-pack.zip");
+        pluginDone();
+        onDelivered(data.report, null);
+        return;
+      }
 
       const zip = new JSZip();
       for (const [name, content] of Object.entries(data.files as Record<string, string>)) zip.file(name, content);
       zip.file("seo-report.pdf", await (await import("../lib/pdf")).reportPdf(data.report));
-      const blob = await zip.generateAsync({ type: "blob" });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = `fix-pack-${host}.zip`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-      setNotice({ kind: "success", text: `Your Fix Pack for ${host} has been downloaded. The full report is also open on this page.` });
+      if (purchase.wordpress && data.wpPlugin) zip.file("web-seo-fix-pack.zip", await pluginZip(data.wpPlugin));
+      saveFile(await zip.generateAsync({ type: "blob" }), `fix-pack-${host}.zip`);
+      setNotice({ kind: "success", text: `Your Fix Pack for ${host} has been downloaded. The full report is also open on this page.${purchase.wordpress ? " Your site runs on WordPress, so you can also download the plugin below." : ""}` });
       onDelivered(data.report, null);
     } catch (err: any) {
       setNotice({ kind: "error", text: err?.message || "The files could not be prepared." });
@@ -200,6 +229,7 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
             <p className="offer-price"><strong>$29</strong> once</p>
           </div>
           <ul className="offer-list">
+            {report.wordpress ? <li><strong>Plugin for your WordPress site</strong>, made from this report: turn on the fixes with a button</li> : null}
             <li>PDF report to read or send to your developer</li>
             <li>Action plan, in order of importance</li>
             <li>AI fix file for ChatGPT, Claude or Cursor</li>
@@ -221,8 +251,9 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
           <p><strong>Your purchase{saved.host ? ` for ${saved.host}` : ""}</strong></p>
           <p className="quiet">Made some changes? Check again and see what is fixed. New checks and downloads work for 30 days after the purchase. Keep the transaction ID to use it on another device: {saved.id}</p>
           <div className="offer-go">
-            <button type="button" className="buy" onClick={() => download(saved.id, true)} disabled={busy !== null}>{busy === "recheck" ? "Checking again..." : "Check again and compare"}</button>
+            <button type="button" className="buy" onClick={() => download(saved.id, "recheck")} disabled={busy !== null}>{busy === "recheck" ? "Checking again..." : "Check again and compare"}</button>
             <button type="button" className="plain" onClick={() => download(saved.id)} disabled={busy !== null}>{busy === "download" ? "Preparing..." : `Download again${saved.host ? ` for ${saved.host}` : ""}`}</button>
+            <button type="button" className={saved.wordpress ? "plain" : "link"} onClick={() => download(saved.id, "plugin")} disabled={busy !== null}>{busy === "plugin" ? "Preparing..." : saved.wordpress ? "Download the WordPress plugin" : "Site on WordPress? Download the plugin"}</button>
             <button
               type="button"
               className="link"
