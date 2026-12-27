@@ -14,10 +14,10 @@ export const metadata = {
 const rows = [
   ["What you get", "Your score, the result of every check, and the three main problems explained", "All problems explained, a PDF report, an action plan, an AI fix file and the files listed below"],
   ["WordPress plugin", "No", "Included, made from your report"],
-  ["Covers", "Up to 25 pages of a site", "The same pages, for one website per purchase"],
+  ["Covers", "Up to 25 pages of a site", "Up to 200 pages, for one website per purchase"],
   ["Payment", "None, no account needed", "One-time, no subscription"],
   ["New checks after your changes", "Yes, with the free result", "Yes, for 30 days, with a comparison of before and after"],
-  ["Delivery", "Right away", "Download right after payment, available for 30 days"],
+  ["Delivery", "Right away", "Download when the full check is done, usually within a few minutes, available for 30 days"],
 ];
 
 export default function Pricing() {

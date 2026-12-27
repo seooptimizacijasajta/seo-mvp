@@ -28,7 +28,7 @@ export function AuditTool({ sample }: { sample: React.ReactNode }) {
   useEffect(() => {
     if (!busy) return;
     setStep(0);
-    const timer = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 4000);
+    const timer = setInterval(() => setStep((s) => s + 1), 4000);
     return () => clearInterval(timer);
   }, [busy]);
 
@@ -71,7 +71,7 @@ export function AuditTool({ sample }: { sample: React.ReactNode }) {
                 <button type="submit" disabled={busy}>{busy ? "Checking..." : "Check my site"}</button>
               </div>
               {error ? <p role="alert" className="form-error">{error}</p> : null}
-              {busy ? <p role="status" className="form-status"><i aria-hidden="true" />{STEPS[step]}. This can take up to a minute or two.</p> : null}
+              {busy ? <p role="status" className="form-status"><i aria-hidden="true" />{step < 8 ? `${STEPS[Math.min(step, STEPS.length - 1)]}. This can take up to a minute or two.` : "Still working. Your site answers a little slowly, so we take our time to read it properly. Please keep this page open."}</p> : null}
               {!busy && !error ? <p className="form-note">No sign-up. Check only sites you own or may check.</p> : null}
             </form>
           </div>
@@ -86,7 +86,7 @@ export function AuditTool({ sample }: { sample: React.ReactNode }) {
             <h2>Report for {report.host}</h2>
             {first ? <Progress first={first} now={report} /> : null}
             <Sheet report={report} />
-            {report.pagesFound > report.pagesRead ? <p className="quiet">{report.pagesRead} of at least {report.pagesFound} pages were read. {report.pagesRead < 25 ? "The site or the time limit stopped the rest." : "One check reads up to 25."}</p> : null}
+            {report.pagesFound > report.pagesRead ? <p className="quiet">{report.pagesRead} of at least {report.pagesFound} pages were read. {report.pagesRead < (bought ? 200 : 25) ? "The site or the time limit stopped the rest." : bought ? "The Fix Pack reads up to 200." : "The free check reads up to 25, the Fix Pack up to 200."}</p> : null}
             <Findings report={report}>
               {bought ? null : <BuyFixPackCard report={report} onDelivered={deliver} />}
             </Findings>

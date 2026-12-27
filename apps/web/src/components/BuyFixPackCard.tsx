@@ -25,7 +25,16 @@ declare global {
 }
 
 type PaddleConfig = { environment: "sandbox" | "production"; clientToken: string; priceId: string };
-type Notice = { kind: "info" | "error" | "success"; text: string } | null;
+type Step = { read: number; of: number; step: "pages" | "links" | "files" };
+type Notice = { kind: "info" | "error" | "success"; text: string; done?: number } | null;
+
+/** Tells a waiting buyer what is really happening, and that nothing is stuck. */
+function waiting({ read, of, step }: Step): Notice {
+  if (step === "links") return { kind: "info", done: 0.9, text: `All ${read} pages are read. Now we check the links on them. Almost there.` };
+  if (step === "files") return { kind: "info", done: 0.97, text: "Writing your report and files. Just a moment." };
+  if (!read) return { kind: "info", done: 0.02, text: "Opening your website. We check every page properly, so a large site can take a few minutes. Your payment is safe, please keep this page open." };
+  return { kind: "info", done: Math.max(0.03, 0.85 * (read / Math.max(of, read))), text: `${read} of ${Math.max(of, read)} pages read. We check every page properly, so a large site can take a few minutes. Your payment is safe, please keep this page open.` };
+}
 
 const STORAGE_KEY = "fixPackTransaction";
 
@@ -96,6 +105,31 @@ async function readJson(res: Response): Promise<any> {
   return res.json().catch(() => ({}));
 }
 
+/** Reads the answer line by line: first how far the check is, in the end the result. */
+async function readPack(res: Response, onStep: (step: Step) => void): Promise<any> {
+  if (!res.body || !(res.headers.get("content-type") || "").includes("ndjson")) return readJson(res);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let last: any = null;
+  const take = (line: string) => {
+    if (!line.trim()) return;
+    last = JSON.parse(line);
+    if (typeof last.read === "number") onStep(last);
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    text += done ? decoder.decode() : decoder.decode(value, { stream: true });
+    const lines = text.split("\n");
+    text = lines.pop()!;
+    lines.forEach(take);
+    if (done) break;
+  }
+  take(text);
+  if (!last?.targetUrl && !last?.message) throw new Error("The connection was lost. Your payment is safe: press the download button to try again.");
+  return last;
+}
+
 /** With a report: the offer for that website. Without one: only the way back to an earlier purchase. */
 export function BuyFixPackCard({ report, onDelivered }: { report: Report | null; onDelivered: (report: Report, first: Baseline | null) => void }) {
   const [busy, setBusy] = useState<"checkout" | "download" | "recheck" | "plugin" | null>(null);
@@ -121,7 +155,7 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
       return;
     }
     setBusy(want);
-    setNotice({ kind: "info", text: recheck ? "Reading your website again. This can take up to a minute or two." : "Checking the payment and preparing your files. This can take up to a minute or two." });
+    setNotice({ kind: "info", text: recheck ? "Reading your website again, up to 200 pages. A large site can take a few minutes." : "Checking the payment. Then we read your website, up to 200 pages. A large site can take a few minutes, so keep this page open." });
     try {
       let res: Response;
       // Paddle can need a few seconds to mark a new payment as paid.
@@ -129,13 +163,13 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
         res = await fetch(`${API_BASE}/billing/fix-pack`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ transactionId: txn, recheck }),
+          body: JSON.stringify({ transactionId: txn, recheck, stream: true }),
         });
         if (res.status !== 402 || attempt >= 4) break;
         await new Promise((r) => setTimeout(r, 2500));
       }
-      const data = await readJson(res);
-      if (!res.ok) throw new Error(data.message || `The files could not be prepared (HTTP ${res.status}).`);
+      const data = await readPack(res, (step) => setNotice(waiting(step)));
+      if (!res.ok || !data.targetUrl) throw new Error(data.message || `The files could not be prepared (HTTP ${res.status}).`);
 
       const host = hostOf(data.targetUrl);
       const old = readSaved();
@@ -230,6 +264,7 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
           </div>
           <ul className="offer-list">
             {report.wordpress ? <li><strong>Plugin for your WordPress site</strong>, made from this report: turn on the fixes with a button</li> : null}
+            {report.pagesFound > report.pagesRead ? <li><strong>A check of up to 200 pages.</strong> The free check read {report.pagesRead} of at least {report.pagesFound}</li> : null}
             <li>PDF report to read or send to your developer</li>
             <li>Action plan, in order of importance</li>
             <li>AI fix file for ChatGPT, Claude or Cursor</li>
@@ -245,6 +280,7 @@ export function BuyFixPackCard({ report, onDelivered }: { report: Report | null;
       ) : null}
 
       {notice ? <p role={notice.kind === "error" ? "alert" : "status"} className={`notice ${notice.kind}`}>{notice.text}</p> : null}
+      {notice?.done ? <div className="bar" aria-hidden="true"><i style={{ width: `${Math.round(notice.done * 100)}%` }} /></div> : null}
 
       {saved ? (
         <div className="saved">

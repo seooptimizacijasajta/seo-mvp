@@ -12,7 +12,7 @@ export const metadata = { alternates: { canonical: "/" } };
 const total = checks.reduce((sum, g) => sum + g.checks.length, 0);
 
 const questions = [
-  ["What does the check read?", `Up to 25 public pages of your site, starting with the address you enter, and up to 80 more links on them. It runs ${total} checks in six areas. Larger sites are checked in part.`],
+  ["What does the check read?", `The free check reads up to 25 public pages, starting with the address you enter, and up to 80 more links on them. The Fix Pack reads up to 200 pages and up to 300 more links. Both run ${total} checks in six areas. The score can change a little when more pages are read.`],
   ["What is free and what costs $29?", "Free: the score, the result of every check, and the three main problems explained. The Fix Pack for $29 explains all problems, names the pages concerned, and adds the PDF report, the plan, the AI fix file and the website files. For 30 days you can check the site again and see what is fixed. It is a one-time payment for one website."],
   ["Is there a plugin for WordPress?", "Yes, it is part of the Fix Pack at no extra cost. It is made from your report. Nothing changes until you turn a fix on, and you can turn each one off again. It works next to Yoast SEO, Rank Math and similar plugins and leaves titles and descriptions to them. It needs WordPress 6.0 and PHP 7.4 or newer. Some work stays with you, such as writing texts."],
   ["What is the AI fix file?", "A text file with your problems and clear instructions. You give it to ChatGPT, Claude or Cursor, and the assistant goes through the fixes with you, one at a time. You need your own account with that assistant."],

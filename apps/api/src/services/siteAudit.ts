@@ -6,10 +6,20 @@ import { type LocalFacts, readLocalFacts } from "./localSeo.js";
 import { type PermalinkIssue, permalinkIssues } from "./permalinks.js";
 import { type TextFacts, readText } from "./pageText.js";
 
-export const MAX_PAGES = 25;
-const MAX_LINKS = 80;
-const CRAWL_BUDGET_MS = 60_000;
-const LINK_BUDGET_MS = 40_000;
+export interface Limits {
+  pages: number;
+  links: number;
+  /** Requests at the same time. Kept low, because it is someone else's server. */
+  workers: number;
+  /** Protection pages to accept before giving up. After each one the check waits and goes on more slowly. */
+  walls: number;
+  /** Latest moments, counted from the start of the check, to stop reading pages and checking links. */
+  crawlMs: number;
+  linksMs: number;
+}
+export const FREE_LIMITS: Limits = { pages: 25, links: 80, workers: 3, walls: 3, crawlMs: 75_000, linksMs: 115_000 };
+/** The server stops a request after 300 seconds, so everything has to be done well before that. */
+export const PAID_LIMITS: Limits = { pages: 200, links: 300, workers: 4, walls: 12, crawlMs: 170_000, linksMs: 230_000 };
 const UA = "WebSEOSolutionsAudit/1.0 (+https://app.webseosolutions.net/)";
 const SKIP_FILE = /\.(jpe?g|png|gif|webp|avif|svg|ico|pdf|zip|rar|mp[34]|webm|docx?|xlsx?|pptx?|css|js|xml|txt|json|rss)$/i;
 
@@ -217,7 +227,15 @@ function siteIdentity(html: string) {
   return { sameAs: [...sameAs], orgName, hasHours };
 }
 
-export async function collectSite(rawUrl: unknown): Promise<SiteFacts> {
+/** What a waiting buyer sees: pages read, pages to read, and the current step. */
+export interface Progress {
+  read: number;
+  of: number;
+  step: "pages" | "links" | "files";
+}
+
+export async function collectSite(rawUrl: unknown, limits: Limits = FREE_LIMITS, onProgress?: (p: Progress) => void): Promise<SiteFacts> {
+  const startedAt = Date.now();
   const asked = parsePublicUrl(rawUrl);
   let home = await safeFetch(asked.toString());
   if (isBotWall(home.status, home.body)) {
@@ -290,26 +308,58 @@ export async function collectSite(rawUrl: unknown): Promise<SiteFacts> {
     const errors = await htmlErrors(info.url, html);
     info.htmlErrors = errors.length;
     htmlChecked++;
-    found.push(...errors.slice(0, 100));
+    // Enough to repair a page. On large sites the same mistakes come back on every page.
+    if (found.length < 4000) found.push(...errors.slice(0, limits.pages > 50 ? 30 : 100));
   };
   await check(first, home.body);
   const badPages: SiteFacts["badPages"] = [];
   first.links.forEach((l) => add(l.href));
-  (sitemapUrls || []).slice(0, 300).forEach(add);
-  const crawlUntil = Date.now() + CRAWL_BUDGET_MS;
+  (sitemapUrls || []).slice(0, 2000).forEach(add);
+  const crawlUntil = startedAt + limits.crawlMs;
   let walls = 0;
   let taken = 0;
+  let reading = 0;
+  let quietUntil = 0;
+  let gap = 0;
+  let givenUp = 0;
+  const again = new Map<string, number>();
   await Promise.all(
-    Array.from({ length: 3 }, async () => {
-      while (taken < queue.length && pages.length < MAX_PAGES && Date.now() < crawlUntil && walls < 3) {
-        const f = await safeFetch(queue[taken++]);
-        if (wall(f)) walls++;
-        else if (f.status !== null && f.status < 400 && isHtml(f)) {
+    Array.from({ length: limits.workers }, async () => {
+      while (pages.length < limits.pages && taken < limits.pages * 4 && Date.now() < crawlUntil && walls < limits.walls) {
+        if (Date.now() < quietUntil) {
+          await new Promise((r) => setTimeout(r, 250));
+          continue;
+        }
+        if (taken >= queue.length) {
+          // Another worker may still find links on the page it is reading.
+          if (!reading) break;
+          await new Promise((r) => setTimeout(r, 100));
+          continue;
+        }
+        reading++;
+        const address = queue[taken++];
+        // Once the site has asked for a slower pace, all workers share one request per gap.
+        if (gap) {
+          const turn = Math.max(Date.now(), quietUntil) + gap;
+          quietUntil = turn;
+        }
+        const f = await safeFetch(address).finally(() => reading--);
+        if (wall(f) || f.status === 429) {
+          walls++;
+          const tries = (again.get(address) || 0) + 1;
+          again.set(address, tries);
+          if (tries < 3) queue.push(address);
+          else givenUp++;
+          gap = Math.min(3000, gap ? gap * 2 : 800);
+          quietUntil = Date.now() + (limits.pages > 50 ? 8000 : 2500);
+        } else if (f.status !== null && f.status < 400 && isHtml(f)) {
           const k = key(f.url);
-          if (cleanHost(new URL(f.url).hostname) !== host || pages.some((p) => key(p.url) === k) || pages.length >= MAX_PAGES) continue;
+          if (cleanHost(new URL(f.url).hostname) !== host || pages.some((p) => key(p.url) === k) || pages.length >= limits.pages) continue;
           const info = pageInfo(f);
           pages.push(info);
           info.links.forEach((l) => add(l.href));
+          gap = gap > 150 ? gap * 0.8 : 0;
+          onProgress?.({ read: pages.length, of: Math.min(limits.pages, Math.max(seen.size, pages.length)), step: "pages" });
           await check(info, f.body);
         } else if (f.status === 404 || f.status === 410 || (f.status !== null && f.status >= 500)) badPages.push({ url: f.url, status: f.status });
       }
@@ -328,13 +378,13 @@ export async function collectSite(rawUrl: unknown): Promise<SiteFacts> {
       }
     level = next;
   }
-  const complete = taken >= queue.length && walls === 0 && pages.length < MAX_PAGES;
+  const complete = taken >= queue.length && givenUp === 0 && walls < limits.walls && pages.length < limits.pages;
 
   // Addresses: pages that were read, other links to this site and the sitemap.
   const titles = new Map(pages.map((p) => [p.url, p.facts.title]));
   const addresses = new Set<string>(pages.map((p) => p.url));
   for (const u of [...pages.flatMap((p) => p.links.map((l) => l.href)), ...(sitemapUrls || [])]) {
-    if (addresses.size >= 600) break;
+    if (addresses.size >= 1500) break;
     try {
       const x = new URL(u);
       if (cleanHost(x.hostname) !== host || SKIP_FILE.test(x.pathname) || /\/(wp-|cdn-cgi|cart|checkout|login|admin)/i.test(x.pathname)) continue;
@@ -351,12 +401,13 @@ export async function collectSite(rawUrl: unknown): Promise<SiteFacts> {
   for (const p of pages) for (const l of p.links) if (!bySource.has(l.href)) bySource.set(l.href, { source: p.url, anchor: l.anchor, count: 1 });
   const candidates = [...bySource.keys()].filter((h) => !known.has(key(h)));
   const internal = (h: string) => cleanHost(new URL(h).hostname) === host;
-  const targets = [...candidates.filter(internal), ...candidates.filter((h) => !internal(h))].slice(0, MAX_LINKS);
+  const targets = [...candidates.filter(internal), ...candidates.filter((h) => !internal(h))].slice(0, limits.links);
+  onProgress?.({ read: pages.length, of: pages.length, step: "links" });
   const brokenLinks: BrokenLinkItem[] = [];
   const unclear = new Set([202, 401, 403, 405, 406, 429, 503, 999]);
   let redirectedLinks = 0;
   let linksChecked = 0;
-  await eachLimited(targets, 8, Date.now() + LINK_BUDGET_MS, async (href) => {
+  await eachLimited(targets, 8, startedAt + limits.linksMs, async (href) => {
     let f = await safeFetch(href, { method: "HEAD", timeoutMs: 6000 });
     if (f.status === null || f.status >= 400) f = await safeFetch(href, { timeoutMs: 8000 });
     linksChecked++;
@@ -367,6 +418,7 @@ export async function collectSite(rawUrl: unknown): Promise<SiteFacts> {
     brokenLinks.push({ sourceUrl: from.source, targetUrl: href, statusCode: f.status, anchorText: from.anchor, isExternal: !internal(href), error: f.status === null ? "No answer" : undefined });
   });
 
+  onProgress?.({ read: pages.length, of: pages.length, step: "files" });
   return {
     ...base,
     pages,

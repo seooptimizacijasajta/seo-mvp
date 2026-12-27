@@ -19,7 +19,7 @@ export default function Terms() {
       <h2>Who provides the service</h2>
       <p>{SITE.name} is operated by {SITE.owner}, {SITE.address}. Contact: <a href={`mailto:${SITE.email}`}>{SITE.email}</a>. When you use the service, you enter into an agreement with this operator and accept these terms.</p>
       <h2>What the service does</h2>
-      <p>The free check reads up to 25 public pages of a website and some of the links on them. The SEO Fix Pack is a ZIP file with a full report, suggestions and draft files for one website, made automatically from its public content. It includes a WordPress plugin with the results for that website.</p>
+      <p>The free check reads up to 25 public pages of a website and some of the links on them. For the SEO Fix Pack we read up to 200 public pages. How many can be read depends on the size and speed of the website. The SEO Fix Pack is a ZIP file with a full report, suggestions and draft files for one website, made automatically from its public content. It includes a WordPress plugin with the results for that website.</p>
       <h2>Your responsibility</h2>
       <ul>
         <li>Check only websites that you own or are allowed to check.</li>
