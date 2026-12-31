@@ -36,6 +36,12 @@ export function AuditTool({ sample }: { sample: React.ReactNode }) {
     if (report) result.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }, [report]);
 
+  // Links from our WordPress plugin carry the address, so the visitor does not type it twice. The check still waits for the button.
+  useEffect(() => {
+    const site = new URLSearchParams(window.location.search).get("site");
+    if (site && /^[^\s<>"']{4,200}$/.test(site)) setUrl((now) => now || site);
+  }, []);
+
   const run = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!url.trim()) return setError("Enter your website address first.");
